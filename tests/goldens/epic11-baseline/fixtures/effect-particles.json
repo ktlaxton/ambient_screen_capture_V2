@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "name": "epic11-particles",
+  "sourceMonitorId": "\\.\\SIM-DISPLAY1",
+  "activeEffectId": "particles",
+  "monitors": [
+    {
+      "id": "\\.\\SIM-DISPLAY1",
+      "name": "Single 1080p (sim)",
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 1080,
+      "isPrimary": true,
+      "pattern": "bars",
+      "maxFps": 60
+    }
+  ]
+}

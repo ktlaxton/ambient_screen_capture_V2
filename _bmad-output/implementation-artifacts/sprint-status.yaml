@@ -1,0 +1,56 @@
+# generated: 2026-07-24
+# last_updated: 2026-07-24 (11-1 audit done → review; epic-11 in-progress)
+# project: ambeint_screen_capture_V2
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Scope note: this file tracks Epic 11 (Unified Desktop-Space Effects) from
+#   _bmad-output/planning-artifacts/epics.md. Epics 1-10 predate BMad v6 tracking,
+#   live in docs/stories/, and are complete.
+
+generated: 2026-07-24
+last_updated: 2026-07-24
+project: ambeint_screen_capture_V2
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  epic-11: in-progress
+  11-1-determinism-audit-performance-baseline: done
+  11-2-scene-payload-scene-space-foundation: done
+  11-3-shared-clock-hash-boundary-harness: backlog
+  11-4-continuous-field-effects: backlog
+  11-5-particle-event-effects: backlog
+  11-6-desk-wide-instruments: backlog
+  11-7-epic-validation-enforcement-docs: backlog
+  epic-11-retrospective: optional

@@ -1,264 +1,132 @@
 # Documentation Index
 
-This is the central index for all documentation in the Ambient Effects Engine project. This index organizes both the core project documentation and the integrated BMad Method framework.
-
-## Root Documents
-
-### [Architecture](./architecture.md)
-
-Overall project architecture for the Ambient Effects Engine, including backend systems, shared services, and technical blueprint for AI-driven development.
-
-### [BMad Workflow Guide](./bmad-workflow-guide.md)
-
-Core BMad workflow guide that applies regardless of which AI-powered IDE you're using for agentic development.
-
-### [Core Architecture](./core-architecture.md)
-
-BMad Method core architecture overview, describing the structured framework for AI-assisted software development with agents, tasks, and templates.
-
-### [Expansion Packs](./expansion-packs.md)
-
-Documentation for BMad Method expansion packs that extend functionality beyond core development workflows.
-
-### [Guiding Principles](./GUIDING-PRINCIPLES.md)
-
-BMad Method guiding principles that ensure contributions maintain the framework's effectiveness and natural language approach.
-
-### [How to Contribute with Pull Requests](./how-to-contribute-with-pull-requests.md)
-
-Guidelines and procedures for contributing to the project through pull requests and collaborative development.
-
-### [Product Requirements Document](./prd.md)
-
-Main PRD for the Ambient Effects Engine project, defining goals, background context, and high-level requirements.
-
-### [Brownfield PRD - Epic 4](./brownfield-prd-epic4.md)
-
-Detailed brownfield enhancement PRD for Epic 4's Unreal Engine 5 integration proof of concept.
-
-### [User Guide](./user-guide.md)
-
-Comprehensive guide for understanding and effectively using the BMad Method framework for AI-assisted software development.
-
-### [Versioning and Releases](./versioning-and-releases.md)
-
-Documentation covering project versioning strategy and release management procedures.
-
-### [Versions](./versions.md)
-
-Version history and changelog for the project releases and updates.
-
-### [Working in the Brownfield](./working-in-the-brownfield.md)
-
-Guide for working with existing codebases and brownfield development scenarios using the BMad Method.
-
-## Agentic Tools
-
-Tools and guides for various AI-powered development environments:
-
-### [Claude Code Guide](./agentic-tools/claude-code-guide.md)
-
-BMad Method guide specifically for Claude Code IDE integration and workflows.
-
-### [Cline Guide](./agentic-tools/cline-guide.md)
-
-Integration guide for using BMad Method with Cline development environment.
-
-### [Cursor Guide](./agentic-tools/cursor-guide.md)
-
-BMad Method workflow guide for Cursor IDE and development environment.
-
-### [Gemini CLI Guide](./agentic-tools/gemini-cli-guide.md)
-
-Guide for integrating BMad Method workflows with Gemini CLI tools and environment.
-
-### [GitHub Copilot Guide](./agentic-tools/github-copilot-guide.md)
-
-BMad Method integration guide for GitHub Copilot development workflows.
-
-### [Roo Code Guide](./agentic-tools/roo-code-guide.md)
-
-Integration guide for using BMad Method with Roo Code development environment.
-
-### [Trae Guide](./agentic-tools/trae-guide.md)
-
-BMad Method workflow guide for Trae development environment and tools.
-
-### [Windsurf Guide](./agentic-tools/windsurf-guide.md)
-
-Integration guide for using BMad Method with Windsurf development environment.
-
-## Architecture
-
-Detailed architecture documentation organized as a sharded document:
-
-### [Architecture Index](./architecture/index.md)
-
-Complete technical architecture document table of contents and navigation for the Ambient Effects Engine.
-
-### [Architectural and Design Patterns](./architecture/architectural-and-design-patterns.md)
-
-Documentation of architectural patterns, design principles, and structural decisions for the project.
-
-### [Checklist Results Report](./architecture/checklist-results-report.md)
-
-Results and findings from architecture validation checklists and quality assessments.
-
-### [Coding Standards](./architecture/coding-standards.md)
-
-Project coding standards, conventions, and best practices for consistent development.
-
-### [Component Diagrams](./architecture/component-diagrams.md)
-
-Visual component diagrams and architectural representations of system structure.
-
-### [Components](./architecture/components.md)
-
-Detailed component documentation including interfaces, dependencies, and responsibilities.
-
-### [Core Workflows](./architecture/core-workflows.md)
-
-Documentation of core system workflows and process flows within the architecture.
-
-### [Data Models](./architecture/data-models.md)
-
-Data structure definitions, models, and schema documentation for the system.
-
-### [Database Schema](./architecture/database-schema.md)
-
-Database design, schema definitions, and data persistence architecture.
-
-### [Decision: UI Framework](./architecture/DECISION-UI-FRAMEWORK.md)
-
-Architectural decision record for UI framework selection and rationale.
-
-### [Error Handling Strategy](./architecture/error-handling-strategy.md)
-
-Comprehensive error handling patterns, strategies, and implementation guidelines.
-
-### [External APIs REST API Spec](./architecture/external-apis-rest-api-spec.md)
-
-REST API specifications and documentation for external service integrations.
-
-### [High Level Architecture](./architecture/high-level-architecture.md)
-
-System-level architectural overview and high-level component relationships.
-
-### [Infrastructure and Deployment](./architecture/infrastructure-and-deployment.md)
-
-Infrastructure requirements, deployment strategies, and operational considerations.
-
-### [Introduction](./architecture/introduction.md)
-
-Introduction to the technical architecture and overview of documentation structure.
-
-### [Next Steps](./architecture/next-steps.md)
-
-Planned architectural evolution, future considerations, and development roadmap.
-
-### [PoC Integration Guide](./architecture/poc-integration.md)
-
-Detailed technical implementation guide for Epic 4's Unreal Engine 5 proof of concept integration.
-
-### [Security](./architecture/security.md)
-
-Security architecture, patterns, and implementation guidelines for the system.
-
-### [Source Tree](./architecture/source-tree.md)
-
-Project source code organization, directory structure, and file layout documentation.
-
-### [Starter Template or Existing Project](./architecture/starter-template-or-existing-project.md)
-
-Guidelines for project initialization and working with existing codebase structures.
-
-### [Tech Stack](./architecture/tech-stack.md)
-
-Complete technology stack documentation including frameworks, libraries, and tools.
-
-### [Test Strategy and Standards](./architecture/test-strategy-and-standards.md)
-
-Testing strategy, standards, and quality assurance practices for the project.
-
-## PRD
-
-Product Requirements Document organized as a sharded document:
-
-### [PRD Index](./prd/index.md)
-
-Complete Product Requirements Document table of contents and section navigation.
-
-### [Epic 1: Foundation and Core Services](./prd/epic-1-foundation-and-core-services.md)
-
-First epic defining foundational components and core service requirements.
-
-### [Epic 2: The Ambient Effects Engine](./prd/epic-2-the-ambient-effects-engine.md)
-
-Second epic detailing the core ambient effects engine functionality and features.
-
-### [Epic 3: User Customization and Settings](./prd/epic-3-user-customization-and-settings.md)
-
-Third epic covering user customization capabilities and settings management.
-
-### [Epic List](./prd/epic-list.md)
-
-Complete list of project epics with descriptions and priority ordering.
-
-### [Goals and Background Context](./prd/goals-and-background-context.md)
-
-Project goals, background context, and motivation for the Ambient Effects Engine.
-
-### [Requirements](./prd/requirements.md)
-
-Detailed functional and non-functional requirements for the system.
-
-### [Technical Assumptions](./prd/technical-assumptions.md)
-
-Technical assumptions, constraints, and foundational decisions for development.
-
-### [User Interface Design Goals](./prd/user-interface-design-goals.md)
-
-UI/UX design objectives, principles, and user experience requirements.
-
-## Stories
-
-Development stories and implementation tracking:
-
-### [Story 1.1: Initial Project Setup](./stories/1.1.story.md)
-
-Initial project setup and foundation development story.
-
-### [Story 1.2](./stories/1.2.story.md)
-
-Second development story in the implementation sequence.
-
-### [Story 1.3](./stories/1.3.story.md)
-
-Third development story in the implementation sequence.
-
-### [Story 1.4](./stories/1.4.story.md)
-
-Fourth development story in the implementation sequence.
-
-### [Story 2.1](./stories/2.1.story.md)
-
-First story of the second epic implementation.
-
-### [Story 2.2](./stories/2.2.story.md)
-
-Second story of the second epic implementation.
-
-### [Story 2.3](./stories/2.3.story.md)
-
-Third story of the second epic implementation.
-
-### [Story 3.1](./stories/3.1.story.md)
-
-First story of the third epic implementation.
-
-### [Story 3.2](./stories/3.2.story.md)
-
-Second story of the third epic implementation.
+Central index for all documentation in the AmbientFx (Ambient Effects Engine) project, covering product docs, architecture, PRD, development stories, research notes, and the integrated BMad Method framework.
+
+## Files
+
+- **[architecture.md](./architecture.md)** - Overall technical architecture and AI-development blueprint
+- **[bmad-workflow-guide.md](./bmad-workflow-guide.md)** - IDE-agnostic BMad agentic development workflow guide
+- **[brownfield-prd-epic4.md](./brownfield-prd-epic4.md)** - Brownfield PRD for Epic 4 reactive-visuals PoC
+- **[core-architecture.md](./core-architecture.md)** - BMad Method core framework architecture overview
+- **[expansion-packs.md](./expansion-packs.md)** - BMad Method expansion pack documentation
+- **[flattened_codebase.xml](./flattened_codebase.xml)** - Machine-readable flattened snapshot of source files
+- **[GUIDING-PRINCIPLES.md](./GUIDING-PRINCIPLES.md)** - BMad Method contribution guiding principles
+- **[how-to-contribute-with-pull-requests.md](./how-to-contribute-with-pull-requests.md)** - Pull request contribution guidelines and procedures
+- **[index.md](./index.md)** - This documentation index
+- **[MONETIZATION.md](./MONETIZATION.md)** - Playbook for selling free + Premium offline-key model
+- **[prd.md](./prd.md)** - Main Product Requirements Document for AmbientFx
+- **[RELEASE-CHECKLIST.md](./RELEASE-CHECKLIST.md)** - Ordered owner go-live checklist before selling
+- **[RELEASING.md](./RELEASING.md)** - Velopack installer build and release process
+- **[SIMULATOR.md](./SIMULATOR.md)** - Layout Simulator dev/QA tool usage guide
+- **[ue5-transition-context.md](./ue5-transition-context.md)** - SUPERSEDED: obsolete Unreal Engine 5 transition plan
+- **[user-guide.md](./user-guide.md)** - Comprehensive BMad Method framework usage guide
+- **[versioning-and-releases.md](./versioning-and-releases.md)** - Versioning strategy and release management procedures
+- **[versions.md](./versions.md)** - Version history and release changelog
+- **[working-in-the-brownfield.md](./working-in-the-brownfield.md)** - BMad Method guide for existing codebases
+
+## Subdirectories
+
+### _build/research/
+
+Verified technical research notes (2026-06-10) underpinning the native rebuild stack:
+
+- **[naudio-fft.md](./_build/research/naudio-fft.md)** - NAudio loopback capture and FFT bands research
+- **[web-stack.md](./_build/research/web-stack.md)** - Vite/Three.js/WebView2 front-end stack research
+- **[webview2.md](./_build/research/webview2.md)** - WebView2 hosting in WPF research notes
+- **[wgc-d3d11.md](./_build/research/wgc-d3d11.md)** - Windows.Graphics.Capture + Direct3D11 capture research
+- **[wpf-system.md](./_build/research/wpf-system.md)** - WPF system-integration services (tray, logging) research
+
+### agentic-tools/
+
+BMad Method integration guides per AI development environment:
+
+- **[claude-code-guide.md](./agentic-tools/claude-code-guide.md)** - BMad Method guide for Claude Code
+- **[cline-guide.md](./agentic-tools/cline-guide.md)** - BMad Method guide for Cline
+- **[cursor-guide.md](./agentic-tools/cursor-guide.md)** - BMad Method guide for Cursor
+- **[gemini-cli-guide.md](./agentic-tools/gemini-cli-guide.md)** - BMad Method guide for Gemini CLI
+- **[github-copilot-guide.md](./agentic-tools/github-copilot-guide.md)** - BMad Method guide for GitHub Copilot
+- **[roo-code-guide.md](./agentic-tools/roo-code-guide.md)** - BMad Method guide for Roo Code
+- **[trae-guide.md](./agentic-tools/trae-guide.md)** - BMad Method guide for Trae
+- **[windsurf-guide.md](./agentic-tools/windsurf-guide.md)** - BMad Method guide for Windsurf
+
+### architecture/
+
+Sharded technical architecture document:
+
+- **[index.md](./architecture/index.md)** - Architecture document table of contents
+- **[architectural-and-design-patterns.md](./architecture/architectural-and-design-patterns.md)** - Architectural patterns and design decisions
+- **[checklist-results-report.md](./architecture/checklist-results-report.md)** - Architecture validation checklist results
+- **[coding-standards.md](./architecture/coding-standards.md)** - Coding standards and development conventions
+- **[component-diagrams.md](./architecture/component-diagrams.md)** - Visual component and system diagrams
+- **[components.md](./architecture/components.md)** - Component interfaces, dependencies, and responsibilities
+- **[core-workflows.md](./architecture/core-workflows.md)** - Core system workflows and process flows
+- **[data-models.md](./architecture/data-models.md)** - Data structures, models, and schemas
+- **[database-schema.md](./architecture/database-schema.md)** - Database design and persistence architecture
+- **[DECISION-UI-FRAMEWORK.md](./architecture/DECISION-UI-FRAMEWORK.md)** - Decision record for UI framework selection
+- **[error-handling-strategy.md](./architecture/error-handling-strategy.md)** - Error handling patterns and guidelines
+- **[external-apis-rest-api-spec.md](./architecture/external-apis-rest-api-spec.md)** - External REST API specifications
+- **[high-level-architecture.md](./architecture/high-level-architecture.md)** - System-level architectural overview
+- **[infrastructure-and-deployment.md](./architecture/infrastructure-and-deployment.md)** - Infrastructure and deployment strategy
+- **[introduction.md](./architecture/introduction.md)** - Architecture documentation introduction
+- **[next-steps.md](./architecture/next-steps.md)** - Planned architectural evolution and roadmap
+- **[poc-integration.md](./architecture/poc-integration.md)** - Epic 4 PoC technical integration guide
+- **[security.md](./architecture/security.md)** - Security architecture and implementation guidelines
+- **[source-tree.md](./architecture/source-tree.md)** - Source code organization and directory structure
+- **[starter-template-or-existing-project.md](./architecture/starter-template-or-existing-project.md)** - Project initialization guidance
+- **[tech-stack.md](./architecture/tech-stack.md)** - Technology stack, frameworks, and tools
+- **[test-strategy-and-standards.md](./architecture/test-strategy-and-standards.md)** - Testing strategy and quality standards
+
+### prd/
+
+Sharded Product Requirements Document:
+
+- **[index.md](./prd/index.md)** - PRD table of contents
+- **[epic-1-foundation-and-core-services.md](./prd/epic-1-foundation-and-core-services.md)** - Epic 1: foundation and core services
+- **[epic-2-the-ambient-effects-engine.md](./prd/epic-2-the-ambient-effects-engine.md)** - Epic 2: the ambient effects engine
+- **[epic-3-user-customization-and-settings.md](./prd/epic-3-user-customization-and-settings.md)** - Epic 3: user customization and settings
+- **[epic-4-real-time-reactive-visuals-poc.md](./prd/epic-4-real-time-reactive-visuals-poc.md)** - Epic 4: real-time reactive visuals PoC
+- **[epic-list.md](./prd/epic-list.md)** - Complete epic list with priorities
+- **[goals-and-background-context.md](./prd/goals-and-background-context.md)** - Project goals and background context
+- **[requirements.md](./prd/requirements.md)** - Functional and non-functional requirements
+- **[technical-assumptions.md](./prd/technical-assumptions.md)** - Technical assumptions and constraints
+- **[user-interface-design-goals.md](./prd/user-interface-design-goals.md)** - UI/UX design objectives and principles
+
+### stories/
+
+Epic definitions and implementation story files:
+
+- **[epic-7-expanded-graphics-packaging.md](./stories/epic-7-expanded-graphics-packaging.md)** - Epic 7: graphics, shutdown, signed installer
+- **[epic-8-ambient-rgb-peripherals.md](./stories/epic-8-ambient-rgb-peripherals.md)** - Epic 8: ambient RGB peripheral output
+- **[epic-9-monetization.md](./stories/epic-9-monetization.md)** - Epic 9: free + Premium monetization
+- **[epic-10-layout-simulator.md](./stories/epic-10-layout-simulator.md)** - Epic 10: Layout Simulator dev/QA tool
+- **[1.1.story.md](./stories/1.1.story.md)** - Initial project setup
+- **[1.2.story.md](./stories/1.2.story.md)** - Screen capture service
+- **[1.3.story.md](./stories/1.3.story.md)** - Audio capture service
+- **[1.4.story.md](./stories/1.4.story.md)** - Basic settings UI shell
+- **[2.1.story.md](./stories/2.1.story.md)** - Real-time data processor
+- **[2.2.story.md](./stories/2.2.story.md)** - Soft Glow effect renderer
+- **[2.3.story.md](./stories/2.3.story.md)** - Generative Visualizer effect style
+- **[3.1.story.md](./stories/3.1.story.md)** - Activate main control panel
+- **[3.2.story.md](./stories/3.2.story.md)** - Implement monitor selection
+- **[7.1.story.md](./stories/7.1.story.md)** - Effect library expansion
+- **[7.2.story.md](./stories/7.2.story.md)** - Richer effect controls and palettes
+- **[7.3.story.md](./stories/7.3.story.md)** - Reliable shutdown and taskbar quit
+- **[7.4.story.md](./stories/7.4.story.md)** - Distributable signed installer with auto-update
+- **[7.5.story.md](./stories/7.5.story.md)** - Position-aware edge glow layout mapping
+- **[8.1.story.md](./stories/8.1.story.md)** - Position-mapped RGB peripheral output
+- **[8.2.story.md](./stories/8.2.story.md)** - Per-device placement and tuning UI
+- **[8.3.story.md](./stories/8.3.story.md)** - Additional vendors, audio-reactive peripherals
+- **[8.4.story.md](./stories/8.4.story.md)** - Installer and licensing hardening
+- **[9.1.story.md](./stories/9.1.story.md)** - Offline license key system
+- **[9.2.story.md](./stories/9.2.story.md)** - Feature gating and Premium UI
+- **[9.3.story.md](./stories/9.3.story.md)** - Fulfillment and storefront integration
+- **[9.4.story.md](./stories/9.4.story.md)** - Release / go-live owner checklist
+- **[10.1.story.md](./stories/10.1.story.md)** - Simulated topology headless engine harness
+- **[10.2.story.md](./stories/10.2.story.md)** - Composite simulator window rendering
+- **[10.3.story.md](./stories/10.3.story.md)** - Media file and mirror content sources
+- **[10.4.story.md](./stories/10.4.story.md)** - RGB peripherals and audio simulation
+- **[10.5.story.md](./stories/10.5.story.md)** - Topology editor, scenarios, automation hooks
+- **[10.6.story.md](./stories/10.6.story.md)** - Simulator usability: launcher, canvas, shutdown
 
 ---
 

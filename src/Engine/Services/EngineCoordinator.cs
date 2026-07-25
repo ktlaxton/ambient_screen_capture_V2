@@ -61,6 +61,23 @@ public sealed class EngineCoordinator : IEngineCoordinator
     private bool _trayHintShown;
     private DateTime _lastAudioErrorToastUtc = DateTime.MinValue;
 
+    // --- Shared desktop-space scene (Epic 11) -----------------------------
+    // Seed + epoch identify the current "scene era": every effect window derives its
+    // randomness from the seed and its scene time from the epoch, so replicated
+    // simulations agree without any cross-window traffic (architecture D1-D4).
+    // Both change ONLY on a topology change; a source-monitor switch must leave them
+    // alone so scene state survives it (FR12).
+    private uint _sceneSeed = NewSceneSeed();
+    private double _sceneEpochMs;
+
+    /// <summary>Latest FramePayload.T seen (frame timebase). Written on the processing
+    /// thread, read on the UI thread when a new scene era begins.</summary>
+    private double _latestFrameMs;
+
+    /// <summary>UI thread only. Tracks the pipeline's stopped/started transitions so the epoch is
+    /// rebased exactly when the frame Stopwatch restarts — and never on a source switch.</summary>
+    private bool _pipelineRunning;
+
     /// <summary>Constructed once by DI as a singleton; all collaborators are singletons too.</summary>
     public EngineCoordinator(
         ISettingsService settingsService,
@@ -235,6 +252,19 @@ public sealed class EngineCoordinator : IEngineCoordinator
 
         if (_settings.IsEnabled && source is not null)
         {
+            // FramePayload.T comes from a Stopwatch that restarts at zero on a genuine pipeline
+            // start, so the scene epoch has to follow it back to zero. Doing that here, on the
+            // stopped->started transition, is deliberate: Stop() has already cancelled the tick
+            // loop and waited for it (bounded, 500 ms — see DataProcessingService.Stop), so a
+            // stale in-flight timestamp is no longer a practical concern, and a source switch —
+            // which re-enters this method with the pipeline already running — never disturbs the
+            // era (FR12).
+            if (!_pipelineRunning)
+            {
+                _sceneEpochMs = 0;
+                Volatile.Write(ref _latestFrameMs, 0);
+                _pipelineRunning = true;
+            }
             _capture.Start(source); // switches monitors internally if already capturing
             _audio.Start();
             _processing.Start();
@@ -262,6 +292,11 @@ public sealed class EngineCoordinator : IEngineCoordinator
 
     private void StopPipeline()
     {
+        // Deliberately does NOT touch the scene era. This runs on paths a source switch can reach
+        // (enabled-but-no-usable-source), and mutating seed/epoch there would reset scene state on
+        // a source switch — exactly what FR12 forbids. The epoch is rebased on the next genuine
+        // start instead (see ApplyEnabledState).
+        _pipelineRunning = false;
         try { _processing.Stop(); }
         catch (Exception ex) { _logger.LogError(ex, "Error stopping processing"); }
         try { _capture.Stop(); }
@@ -357,7 +392,33 @@ public sealed class EngineCoordinator : IEngineCoordinator
         Monitor = monitor,
         Source = source,
         Relation = source is null ? "none" : MonitorLayout.ComputeRelation(source, monitor),
+        Scene = BuildScenePayload(monitor),
     };
+
+    /// <summary>This monitor's place in the shared scene (Epic 11). Bounds span every active
+    /// monitor, so a window can position itself inside the whole virtual desktop.</summary>
+    private ScenePayload BuildScenePayload(MonitorInfo monitor) => new()
+    {
+        Bounds = SceneLayout.ComputeBounds(_monitors),
+        Viewport = SceneLayout.RectOf(monitor),
+        Seed = _sceneSeed,
+        Epoch = _sceneEpochMs,
+    };
+
+    /// <summary>
+    /// Starts a new scene era: fresh seed, epoch rebased to now (frame timebase). Called only
+    /// when the topology changes — FR12 allows scene state to reset there, and re-seeding keeps
+    /// stochastic layouts from being pinned to a stale monitor arrangement.
+    /// </summary>
+    private void BeginNewSceneEra()
+    {
+        _sceneSeed = NewSceneSeed();
+        _sceneEpochMs = Volatile.Read(ref _latestFrameMs);
+        _logger.LogDebug("New scene era: seed={Seed}, epochMs={Epoch:F1}", _sceneSeed, _sceneEpochMs);
+    }
+
+    /// <summary>Non-zero so a seed of 0 always means "never set".</summary>
+    private static uint NewSceneSeed() => (uint)Random.Shared.Next(1, int.MaxValue);
 
     /// <summary>Resolves the effect for a monitor, downgrading anything the edition doesn't
     /// allow (Epic 9): free ignores per-monitor overrides and falls back from premium effects.</summary>
@@ -1037,6 +1098,8 @@ public sealed class EngineCoordinator : IEngineCoordinator
         // Second consumer of the same frame (Story 8.1; audio added in 8.3): non-blocking
         // latest-wins hand-off; the device service rate-limits its own hardware pushes.
         _ambientDevices.SubmitFrame(e.Frame);
+        // Cheap: lets a new scene era start from the current frame time (Epic 11).
+        Volatile.Write(ref _latestFrameMs, e.Frame.T);
         _windowManager.PostToAll(MessageTypes.Frame, e.Frame);
     }
 
@@ -1125,6 +1188,9 @@ public sealed class EngineCoordinator : IEngineCoordinator
 
         _monitors = _monitorDetection.GetMonitors();
         _logger.LogInformation("Monitor topology changed: {Count} monitor(s)", _monitors.Count);
+        // The scene's coordinate space just changed: begin a new era before anything pushes
+        // a windowConfig, so every window adopts the new bounds/seed/epoch together (FR12).
+        BeginNewSceneEra();
         _windowManager.PostToControl(MessageTypes.Monitors, BuildMonitorsPayload());
 
         var sourceExists = ResolveSource() is not null;

@@ -176,6 +176,31 @@ export interface MonitorsPayload {
 
 export type MonitorRelation = 'left' | 'right' | 'above' | 'below' | 'none';
 
+/** Axis-aligned rect in virtual-desktop device pixels; x/y may be negative. */
+export interface SceneRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where this window's monitor sits inside the one desktop-space scene every effect renders
+ * into (Epic 11). Mirrors C# ScenePayload (src/Engine/Bridge/EngineMessages.cs).
+ * Optional: when absent, effects/shared/sceneSpace falls back to bounds = viewport, the
+ * identity transform that reproduces per-monitor rendering.
+ */
+export interface ScenePayload {
+  /** Union of all active monitors: the scene's coordinate space. */
+  bounds: SceneRect;
+  /** This window's monitor rect inside `bounds`. */
+  viewport: SceneRect;
+  /** Shared per-era seed — all windows hash stochastic values from this same number. */
+  seed: number;
+  /** Frame-timebase ms at which the current scene era began; sceneTime = (frame.t - epoch)/1000. */
+  epoch: number;
+}
+
 /** Sent to each effect window after load and whenever its assignment changes (FR7). */
 export interface WindowConfigPayload {
   monitorId: string;
@@ -183,6 +208,8 @@ export interface WindowConfigPayload {
   monitor: MonitorInfo | null;
   source: MonitorInfo | null;
   relation: MonitorRelation;
+  /** Epic 11 scene placement; absent on older engines and hand-built configs. */
+  scene?: ScenePayload | null;
 }
 
 /** Control-window native state (keeps the custom title bar's maximize glyph honest). */

@@ -1,6 +1,7 @@
 // The effect-module contract (FR6/NFR8): adding an effect = one self-contained
 // folder under src/effects/<id>/ + a registry/manifest entry. No engine changes.
 import type { EffectParams, FramePayload, WindowConfigPayload } from '../shared/bridge';
+import type { SceneView } from './shared/sceneSpace';
 
 /** Render-time globals every effect must respect. */
 export interface GlobalRenderSettings {
@@ -32,6 +33,12 @@ export interface EffectContext {
   windowConfig: WindowConfigPayload | null;
   /** True when rendering as a small gallery preview — prefer cheaper quality settings. */
   preview: boolean;
+  /**
+   * This window's placement in the shared desktop-space scene (Epic 11). Supplied by the effect
+   * host; omitted by gallery previews. Effects must read it via `sceneViewOf(ctx)` from
+   * effects/shared/sceneSpace, which falls back to an identity view when it is absent.
+   */
+  scene?: SceneView | null;
 }
 
 export interface EffectInstance {

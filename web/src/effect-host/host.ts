@@ -12,6 +12,8 @@ import type {
 import { getEffect } from '../effects/registry';
 import { defaultParamsOf } from '../effects/types';
 import type { EffectInstance, EffectModule } from '../effects/types';
+import { resolveSceneView, sceneViewChanged } from '../effects/shared/sceneSpace';
+import type { SceneView } from '../effects/shared/sceneSpace';
 
 const MAX_CONSECUTIVE_RENDER_FAILURES = 30;
 const DEFAULT_MAX_FPS = 60;
@@ -32,6 +34,8 @@ export class EffectHost {
   private module: EffectModule | null = null;
   private instance: EffectInstance | null = null;
   private windowConfig: WindowConfigPayload | null = null;
+  /** Resolved scene placement handed to each effect at create() (Epic 11). */
+  private sceneView: SceneView | null = null;
   private settings: ApplicationSettings | null = null;
   private consecutiveRenderFailures = 0;
   private frameErrorCount = 0;
@@ -54,13 +58,20 @@ export class EffectHost {
     if (this.monitorId !== null && cfg.monitorId !== this.monitorId) return;
     this.monitorId = cfg.monitorId;
     const prev = this.windowConfig;
+    const prevScene = this.sceneView;
     this.windowConfig = cfg;
+    this.sceneView = resolveSceneView(cfg);
     const resolvedId = getEffect(cfg.effectId).id; // registry falls back to the default effect
-    // Effects receive windowConfig only at create(); a layout/source change with the SAME
-    // effect must therefore recreate the instance or it keeps spilling from a stale side (FR7).
+    // Effects receive windowConfig and the scene view only at create(); a layout/source/scene
+    // change with the SAME effect must therefore recreate the instance or it keeps spilling
+    // from a stale side (FR7) or sampling a stale desktop (Epic 11).
+    // The scene check is NOT redundant with the monitor rects below: adding a third display can
+    // change the scene bounds — and the era's seed/epoch — while this window's own rect and the
+    // source's rect are untouched, and the effect would silently drift from its neighbours.
     const layoutChanged =
       prev !== null &&
-      (prev.relation !== cfg.relation ||
+      (sceneViewChanged(prevScene, this.sceneView) ||
+        prev.relation !== cfg.relation ||
         prev.source?.id !== cfg.source?.id ||
         prev.source?.x !== cfg.source?.x ||
         prev.source?.y !== cfg.source?.y ||
@@ -156,6 +167,8 @@ export class EffectHost {
         canvas: this.canvas,
         windowConfig: this.windowConfig,
         preview: false,
+        // Resolved once here so every effect sees the same scene (never parsed per-effect).
+        scene: this.sceneView ?? resolveSceneView(this.windowConfig),
       });
     } catch (err) {
       console.error(`[effect-host] failed to create effect "${module.id}"`, err);

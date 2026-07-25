@@ -128,4 +128,51 @@ public sealed class WindowConfigPayload
 
     /// <summary>Where the target monitor sits relative to the source: "left" | "right" | "above" | "below" | "none".</summary>
     public string Relation { get; set; } = "none";
+
+    /// <summary>
+    /// This window's place in the one desktop-space scene every effect renders into (Epic 11).
+    /// Null when the engine cannot describe it (unknown monitor) — the web side then falls back
+    /// to bounds = viewport, i.e. the identity transform that reproduces per-monitor rendering.
+    /// </summary>
+    public ScenePayload? Scene { get; set; }
+}
+
+/// <summary>
+/// Where a window's monitor sits inside the shared desktop-space scene (Epic 11, FR1-FR4).
+/// Rects are device pixels in virtual-desktop coordinates — the same space as
+/// <see cref="MonitorInfo"/>, Y growing downward, negative origins valid.
+/// Mirrored in web/src/shared/bridge.ts (ScenePayload).
+/// </summary>
+public sealed class ScenePayload
+{
+    /// <summary>Union of all active monitors: the scene's coordinate space.</summary>
+    public SceneRect Bounds { get; set; } = new();
+
+    /// <summary>This window's monitor rect, inside <see cref="Bounds"/>.</summary>
+    public SceneRect Viewport { get; set; } = new();
+
+    /// <summary>
+    /// Shared per-era seed. Every window hashes stochastic values from this same number, so
+    /// elements agree across viewports without any cross-window traffic (architecture D3).
+    /// Regenerated only on a topology change.
+    /// </summary>
+    public uint Seed { get; set; }
+
+    /// <summary>
+    /// Frame-timebase milliseconds (the same clock as <see cref="FramePayload.T"/>) at which the
+    /// current scene era began; the web side derives sceneTime = (frame.t - epoch) / 1000.
+    /// Rebased on a topology change (FR12 permits scene state to reset there) and reset to 0
+    /// when the pipeline stops, because the frame clock restarts at 0 on the next start.
+    /// Never rebased on a source-monitor switch — scene state must survive that (FR12).
+    /// </summary>
+    public double Epoch { get; set; }
+}
+
+/// <summary>Axis-aligned rect in virtual-desktop device pixels; X/Y may be negative.</summary>
+public sealed class SceneRect
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
 }
