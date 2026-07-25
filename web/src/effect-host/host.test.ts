@@ -394,11 +394,50 @@ describe('frames', () => {
 });
 
 describe('renderSafe', () => {
-  it('delegates to instance.render with time and dt', () => {
+  // Epic 11 (FR9) changed this contract deliberately: the host no longer passes its local rAF
+  // timestamp through to the effect. It passes SCENE time — engine-authoritative, so every window
+  // animates in step regardless of its monitor's refresh rate. dt stays local elapsed time.
+  it('delegates to instance.render with scene time and the local dt', () => {
+    const host = makeHost('MON2');
+    host.handleWindowConfig(
+      makeWindowConfig({
+        scene: {
+          bounds: { x: 0, y: 0, width: 3840, height: 1080 },
+          viewport: { x: 1920, y: 0, width: 1920, height: 1080 },
+          seed: 5,
+          epoch: 1000,
+        },
+      }),
+    );
+    host.handleFrame(makeFrame(4000)); // engine time 4000ms, era started at 1000ms
+
+    // The loop timestamp shares performance.now()'s timebase (that is what rAF hands over), so
+    // pass a real one; the clock extrapolates from it.
+    const loopNow = performance.now();
+    host.renderSafe(loopNow, 16);
+
+    const [timeArg, dtArg] = lastInstance().render.mock.calls.at(-1) as [number, number];
+    expect(dtArg).toBe(16);
+    // Anchored to engine time (4000 - 1000), not to the local clock.
+    expect(timeArg).toBeGreaterThanOrEqual(3000);
+    expect(timeArg).toBeLessThan(3100);
+
+    // Between payloads it advances with local time, so motion stays smooth at any refresh rate.
+    host.renderSafe(loopNow + 50, 16);
+    const [laterTime] = lastInstance().render.mock.calls.at(-1) as [number, number];
+    expect(laterTime - timeArg).toBeCloseTo(50, 0);
+  });
+
+  it('animates from the local clock before any engine frame (previews, first paint)', () => {
     const host = makeHost('MON2');
     host.handleWindowConfig(makeWindowConfig());
-    host.renderSafe(1000, 16);
-    expect(lastInstance().render).toHaveBeenCalledWith(1000, 16);
+
+    host.renderSafe(5000, 16);
+
+    const [timeArg] = lastInstance().render.mock.calls.at(-1) as [number, number];
+    // Falls back to elapsed-since-first-call rather than freezing at 0 forever.
+    expect(timeArg).toBeGreaterThanOrEqual(0);
+    expect(timeArg).toBeLessThan(1000);
   });
 
   it('is a no-op without an instance', () => {

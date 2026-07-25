@@ -44,7 +44,14 @@ export interface EffectContext {
 export interface EffectInstance {
   /** Latest engine data (called up to MaxFps; store it, don't render here). */
   onFrame(frame: FramePayload): void;
-  /** Render one frame. Called from the host's rAF loop (already FPS-capped). */
+  /**
+   * Render one frame. Called from the host's rAF loop (already FPS-capped).
+   *
+   * `timeMs` is **scene time** (Epic 11): engine-authoritative milliseconds since the current
+   * scene era began, identical across every effect window within one frame. Use it for anything
+   * position- or phase-related so monitors stay in step; never read a wall clock yourself.
+   * `dtMs` is this window's real elapsed time since its previous render (clamped), for easing.
+   */
   render(timeMs: number, dtMs: number): void;
   setParams(params: EffectParams): void;
   setGlobals(globals: GlobalRenderSettings): void;

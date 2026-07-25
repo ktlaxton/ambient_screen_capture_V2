@@ -48,7 +48,7 @@ development_status:
   epic-11: in-progress
   11-1-determinism-audit-performance-baseline: done
   11-2-scene-payload-scene-space-foundation: done
-  11-3-shared-clock-hash-boundary-harness: backlog
+  11-3-shared-clock-hash-boundary-harness: done
   11-4-continuous-field-effects: backlog
   11-5-particle-event-effects: backlog
   11-6-desk-wide-instruments: backlog

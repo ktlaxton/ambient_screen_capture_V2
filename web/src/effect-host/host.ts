@@ -14,6 +14,7 @@ import { defaultParamsOf } from '../effects/types';
 import type { EffectInstance, EffectModule } from '../effects/types';
 import { resolveSceneView, sceneViewChanged } from '../effects/shared/sceneSpace';
 import type { SceneView } from '../effects/shared/sceneSpace';
+import { SceneClock } from '../effects/shared/sceneClock';
 
 const MAX_CONSECUTIVE_RENDER_FAILURES = 30;
 const DEFAULT_MAX_FPS = 60;
@@ -36,6 +37,8 @@ export class EffectHost {
   private windowConfig: WindowConfigPayload | null = null;
   /** Resolved scene placement handed to each effect at create() (Epic 11). */
   private sceneView: SceneView | null = null;
+  /** Engine-authoritative time shared by every window (Epic 11, FR9). */
+  private readonly sceneClock = new SceneClock();
   private settings: ApplicationSettings | null = null;
   private consecutiveRenderFailures = 0;
   private frameErrorCount = 0;
@@ -61,6 +64,12 @@ export class EffectHost {
     const prevScene = this.sceneView;
     this.windowConfig = cfg;
     this.sceneView = resolveSceneView(cfg);
+    // Only adopt an epoch the engine actually sent. A config without a usable scene block resolves
+    // to epoch 0, and taking that would turn scene time into raw engine uptime — large numbers that
+    // lose sub-frame precision in a float32 uniform. Keeping the previous epoch is strictly better.
+    if (cfg.scene && Number.isFinite(cfg.scene.epoch)) {
+      this.sceneClock.setEpoch(cfg.scene.epoch);
+    }
     const resolvedId = getEffect(cfg.effectId).id; // registry falls back to the default effect
     // Effects receive windowConfig and the scene view only at create(); a layout/source/scene
     // change with the SAME effect must therefore recreate the instance or it keeps spilling
@@ -104,6 +113,8 @@ export class EffectHost {
   }
 
   handleFrame(frame: FramePayload): void {
+    // Feed the clock even with no instance yet, so scene time is already correct on first render.
+    this.sceneClock.onEngineTime(frame.t);
     if (this.instance === null) return;
     try {
       this.instance.onFrame(frame);
@@ -115,11 +126,19 @@ export class EffectHost {
     }
   }
 
-  /** Called by the RenderLoop. Never throws; stops the loop after 30 straight failures. */
-  renderSafe(timeMs: number, dtMs: number): void {
+  /**
+   * Called by the RenderLoop. Never throws; stops the loop after 30 straight failures.
+   *
+   * `loopTimeMs` is this window's local rAF timestamp. Effects are handed **scene time** instead:
+   * engine-authoritative and extrapolated between payloads, so it stays smooth at any refresh rate
+   * and agrees across windows to within payload-delivery jitter (FR9's one-frame tolerance).
+   * `dtMs` remains true local elapsed time, which is what easing and integration need.
+   */
+  renderSafe(loopTimeMs: number, dtMs: number): void {
     if (this.instance === null) return;
+    const sceneTimeMs = this.sceneClock.sceneTimeMs(loopTimeMs);
     try {
-      this.instance.render(timeMs, dtMs);
+      this.instance.render(sceneTimeMs, dtMs);
       this.consecutiveRenderFailures = 0;
     } catch (err) {
       this.consecutiveRenderFailures += 1;
