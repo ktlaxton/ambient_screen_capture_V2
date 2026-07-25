@@ -159,6 +159,38 @@ AmbientFx.exe --simulator-render <scenario-name-or-path> [--out <dir>]
 Also callable programmatically (`SimulatorRenderHook.ComposeBgra` / `RenderComposite`). Saved presets
 work here too (they are ordinary scenario files). A full CI golden-image suite remains out of scope.
 
+## Unified desktop-space effects (Epic 11) — what to look for
+
+Since Epic 11 every effect except Edge Glow renders into **one scene spanning the whole virtual
+desktop**; each monitor is a viewport into it. That makes the simulator considerably more useful:
+the composite window is itself a scaled arrangement of viewports, so what you see in **▶ Preview
+effects** is now a faithful preview of how the effects will read across a real desk.
+
+What each effect window receives is a `scene` block on its `WindowConfigPayload`
+(`{bounds, viewport, seed, epoch}` — see `src/Engine/Bridge/EngineMessages.cs`), computed by
+`SceneLayout.ComputeBounds` from the union of every monitor in the scenario. The web side consumes it
+only through `web/src/effects/shared/sceneSpace.ts` (geometry), `sceneClock.ts` (shared time) and
+`sceneHash.ts` (shared randomness).
+
+**Things worth checking in the simulator, and what "correct" looks like:**
+
+| Check | Correct behaviour |
+|---|---|
+| Drag a monitor to a new position (edit mode), then preview | The scene re-derives; fields line up at the new bezels |
+| **⚡ Display change** | A new scene *era*: seed and epoch change, so stochastic layouts reshuffle and motion restarts — this is intended (FR12) |
+| **★ Set as source** on a different monitor | Motion does **not** restart — a source switch must never reset scene state (FR12) |
+| A field effect (plasma / aurora / nebula) across two touching monitors | Continuous — no seam, no repeated pattern per screen |
+| `gapped` scenario | Content crossing the gap disappears and re-emerges on the far side; it never duplicates or teleports |
+| `vertical-stack` with rain | Streaks continue downward into the monitor below, in the same columns |
+| `six-grid` with kaleidoscope | One mandala centred on the whole grid, not six mandalas |
+| Any effect with audio | Beat response lands on every viewport in the same frame |
+| A single-monitor scenario | Indistinguishable from the pre-Epic-11 look (FR4) |
+
+**Caveats specific to the simulator here:** the composite scales all viewports by one factor, so
+apparent motion speed is scaled with it; and because each viewport is a separate WebView2, a monitor
+that is not on the bottom edge of a *scenario* will correctly show no fire bed — that is the effect
+being desk-relative, not a rendering fault.
+
 ## Known fidelity limitations
 
 The simulator approximates — it does **not** replace owner verification on real extra monitors:

@@ -12,6 +12,9 @@ import type {
   GlobalRenderSettings,
 } from '../types';
 import { clamp, easeFactor, hexToRgb01, readBoolean, readNumber, readString } from '../shared/params';
+import { createSceneUniforms, sceneViewOf } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
 const DEFAULTS = {
@@ -79,6 +82,8 @@ class WaveformInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
@@ -119,9 +124,12 @@ class WaveformInstance implements EffectInstance {
         uAmp: { value: 0 },
         uMirror: { value: this.mirror ? 1 : 0 },
         uBrightness: { value: this.brightnessCur },
+        // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+        // lifetime: the host recreates the effect when the scene changes.
+        ...createSceneUniforms(sceneViewOf(ctx)),
       },
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       depthTest: false,
       depthWrite: false,
     });
@@ -152,8 +160,12 @@ class WaveformInstance implements EffectInstance {
     }
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11 (R6): the per-point curve easing runs on SHARED scene time, not this window's local
+    // dt, so adjacent windows hold the same curve value for the desktop column they share.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     // Per-point easing: fast attack so transients land, slower release.
     let moved = false;
@@ -179,7 +191,7 @@ class WaveformInstance implements EffectInstance {
     this.colorCur.lerp(this.colorTarget, easeFactor(dt, 0.25));
 
     const u = this.material.uniforms;
-    u.uTime.value = timeMs / 1000;
+    u.uTime.value = sceneSeconds;
     u.uThickness.value = this.thicknessCur;
     u.uGlow.value = this.glowCur;
     // Amplitude breathes with overall loudness, scaled by the user + intensity.

@@ -2,6 +2,11 @@
 // R-float texture (CPU keeps attack/release smoothing); the fragment shader
 // shades by vertical distance to the curve — sharp core + wide glow halo —
 // with an optional mirrored ghost line and a faint center baseline.
+//
+// Epic 11 (FR6): index.ts prefixes this with SCENE_SPACE_CHUNK, which supplies
+// uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/scenePixelFromLocal().
+// The time axis spans the WHOLE desktop and the trace is centered on the scene's vertical center,
+// so the line runs unbroken across a bezel and each window draws only its slice of it.
 
 export const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
@@ -13,8 +18,8 @@ void main() {
 `;
 
 export const FRAGMENT_SHADER = /* glsl */ `
-uniform vec2 uResolution;
-uniform float uTime;       // wall-clock seconds (dither + idle ripple)
+uniform vec2 uResolution;  // drawing-buffer pixels (kept for host/resize parity)
+uniform float uTime;       // shared scene seconds (dither + idle ripple) — Epic 11, FR9
 uniform sampler2D uCurve;  // 64x1 R float, 0..1 normalized curve heights
 uniform vec3 uColor;       // line color (fixed or eased screen dominant)
 uniform float uThickness;  // core thickness 0..1
@@ -39,12 +44,16 @@ float curveAt(float x) {
 }
 
 void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  // Epic 11 (FR6): one desk-wide scope. The time axis is the SCENE's x axis, so sample point x of
+  // the curve lives at a fixed desktop column; the trace's rest position is the SCENE's vertical
+  // center (scene v 0.5), which is what keeps the line continuous across a horizontal bezel
+  // instead of each monitor re-centering its own copy.
+  vec2 sUv = sceneUvFromLocal(vUv);
 
-  float c = curveAt(vUv.x);
+  float c = curveAt(sUv.x);
   float yLine = 0.5 + (c - 0.5) * uAmp * 0.9;
 
-  float d = abs(vUv.y - yLine);
+  float d = abs(sUv.y - yLine);
   float core = exp(-pow(d / max(0.004 + 0.018 * uThickness, 1e-4), 2.0));
   float halo = exp(-d / max(0.02 + 0.16 * uGlow, 1e-3)) * (0.25 + 0.75 * uGlow);
 
@@ -53,19 +62,21 @@ void main() {
   // Mirrored ghost line (reflection style).
   if (uMirror > 0.5) {
     float yGhost = 0.5 - (c - 0.5) * uAmp * 0.9;
-    float dg = abs(vUv.y - yGhost);
+    float dg = abs(sUv.y - yGhost);
     float gcore = exp(-pow(dg / max(0.004 + 0.018 * uThickness, 1e-4), 2.0));
     float ghalo = exp(-dg / max(0.02 + 0.16 * uGlow, 1e-3)) * (0.25 + 0.75 * uGlow);
     col += uColor * (gcore * 0.5 + ghalo * 0.3);
   }
 
-  // Faint baseline anchors the scope when the signal is quiet.
-  float db = abs(vUv.y - 0.5);
+  // Faint baseline anchors the scope when the signal is quiet — on the SCENE's center line, so a
+  // monitor away from that line simply shows no baseline rather than drawing its own.
+  float db = abs(sUv.y - 0.5);
   col += uColor * exp(-db / 0.0035) * 0.06;
 
   col *= uBrightness;
 
-  float dn = hash12(gl_FragCoord.xy + fract(uTime) * 31.7) - 0.5;
+  // Dither keyed on the DESKTOP pixel so the noise pattern continues across a seam.
+  float dn = hash12(scenePixelFromLocal(vUv) + fract(uTime) * 31.7) - 0.5;
   col += dn * (1.0 / 255.0);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);

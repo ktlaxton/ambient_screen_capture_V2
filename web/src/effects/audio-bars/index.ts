@@ -22,6 +22,9 @@ import {
   readNumber,
   readString,
 } from '../shared/params';
+import { createSceneUniforms, sceneViewOf, type SceneUniforms } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { SpectrumProcessor } from './spectrum';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
@@ -55,13 +58,12 @@ function makeGradTexture(data: Uint8Array, count: number): THREE.DataTexture {
   return tex;
 }
 
-interface BarsUniforms {
+interface BarsUniforms extends SceneUniforms {
   uBars: { value: THREE.DataTexture };
   uGrad: { value: THREE.DataTexture };
   uBarCount: { value: number };
   uTime: { value: number };
   uRes: { value: THREE.Vector2 };
-  uAspect: { value: number };
   uIntensity: { value: number };
   uBrightness: { value: number };
   uGlow: { value: number };
@@ -125,12 +127,17 @@ class AudioBarsInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): ONE spectrum spans the desk, so bar k is a fixed desktop column. The old
+    // per-window mirror reversed the gradient for monitors left of the source, which would now
+    // paint the same frequency two different colors on either side of a bezel.
+    this.mirror = false;
 
     this.spectrum = new SpectrumProcessor(this.barCount);
     this.barsTex = makeBarsTexture(this.spectrum.data, this.barCount);
@@ -159,7 +166,6 @@ class AudioBarsInstance implements EffectInstance {
       uBarCount: { value: this.barCount },
       uTime: { value: 0 },
       uRes: { value: new THREE.Vector2(1, 1) },
-      uAspect: { value: 16 / 9 },
       uIntensity: { value: this.intensityCur },
       uBrightness: { value: this.brightnessCur },
       uGlow: { value: this.glowCur },
@@ -168,12 +174,15 @@ class AudioBarsInstance implements EffectInstance {
       uKick: { value: 0 },
       uPulse: { value: 0 },
       uDominant: { value: new THREE.Color(0.18, 0.2, 0.26) },
+      // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+      // lifetime: the host recreates the effect when the scene changes.
+      ...createSceneUniforms(sceneViewOf(ctx)),
     };
 
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       // Glow bleed reach: 2 neighbor bars each side in preview, 3 fullscreen.
       defines: { NEIGHBORS: ctx.preview ? 2 : 3 },
       depthTest: false,
@@ -223,8 +232,12 @@ class AudioBarsInstance implements EffectInstance {
     }
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11 (R6): every envelope eases on SHARED scene time, not this window's local dt, so two
+    // monitors walk the same trajectory and a bar straddling a bezel has one height.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     // Spectrum envelopes + peak caps; re-upload only while anything moves.
     if (this.spectrum.update(dt)) this.barsTex.needsUpdate = true;
@@ -261,7 +274,9 @@ class AudioBarsInstance implements EffectInstance {
     }
     this.uniforms.uDominant.value.lerp(this.domTarget, kColor);
 
-    this.uniforms.uTime.value = (timeMs % 3_600_000) / 1000; // wrapped for fp32 precision
+    // Shared scene seconds, still wrapped hourly for fp32 precision — the wrap is now applied to
+    // scene time, so every window wraps on the same frame instead of on its own uptime.
+    this.uniforms.uTime.value = sceneSeconds % 3_600;
     this.uniforms.uIntensity.value = this.intensityCur;
     this.uniforms.uBrightness.value = this.brightnessCur;
     this.uniforms.uGlow.value = this.glowCur;
@@ -314,8 +329,9 @@ class AudioBarsInstance implements EffectInstance {
     );
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
+    // uRes is only a pixel-size reference for AA now; the composition's aspect comes from the
+    // scene bounds (sceneAspectRatio()), not this window's, so there is no uAspect any more.
     this.uniforms.uRes.value.set(width * dpr, height * dpr);
-    this.uniforms.uAspect.value = width / height;
   }
 
   dispose(): void {
@@ -340,7 +356,7 @@ class AudioBarsInstance implements EffectInstance {
     if (top.length !== this.gradLen) this.rebuildGradient(top.length);
     const n = top.length;
     for (let i = 0; i < n; i++) {
-      // Mirror left<->right when this monitor sits to the LEFT of the source (FR7).
+      // Zone order follows the desktop, left to right (mirroring is off — see FR8 note above).
       const zone = top[this.mirror ? n - 1 - i : i] ?? dominant;
       this.gradTarget[i * 3] = (zone[0] ?? 0) / 255;
       this.gradTarget[i * 3 + 1] = (zone[1] ?? 0) / 255;

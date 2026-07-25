@@ -21,7 +21,23 @@ import {
 } from '../shared/screenLut';
 import { readPaletteId } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Spin-phase surge in radians per unit of bass pulse. The old clock multiplied the spin *rate*
+ * by (1 + 0.8·pulse), so a beat's contribution depended on the whole history of frames this
+ * window happened to see. The analytic form adds a bounded forward offset instead: a beat still
+ * kicks the mandala around and then relaxes, but the angle never depends on history — so two
+ * monitors agree and a reloaded window rejoins exactly (audit R1 / architecture D1).
+ * 0.35 rad ≈ 20°, about what the old rate boost bought over a beat's ~0.5 s bloom.
+ */
+const SPIN_SURGE = 0.35;
+
+/** Spin is only ever fed to atan/mod, so wrapping keeps float precision good over long eras. */
+const TWO_PI = Math.PI * 2;
 
 const DEFAULTS = {
   segments: 6,
@@ -63,14 +79,17 @@ class KaleidoscopeInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private spinAngle = 0;
-  private flowTime = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): one mandala for the whole scene. The old per-window mirror flipped the LUT
+    // for monitors left of the source, which would paint the two halves of the SAME mandala in
+    // different colors either side of a bezel — a seam in the one thing this epic must unify.
+    this.mirror = false;
 
     seedStops(this.stopsCur);
     this.stopsTarget.set(this.stopsCur);
@@ -98,9 +117,12 @@ class KaleidoscopeInstance implements EffectInstance {
         uPulse: { value: 0 },
         uBrightness: { value: this.brightnessCur },
         uPalette: { value: this.palette },
+        // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+        // lifetime: the host recreates the effect when the scene changes.
+        ...createSceneUniforms(sceneViewOf(ctx)),
       },
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: { OCTAVES: ctx.preview ? 3 : 4 },
       depthTest: false,
       depthWrite: false,
@@ -128,8 +150,12 @@ class KaleidoscopeInstance implements EffectInstance {
     this.bassTarget = clamp(bandAvg(bands, 0, 0.25) * (0.5 + 0.5 * frame.audio.intensity), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     this.bassCur += (this.bassTarget - this.bassCur) *
       easeFactor(dt, this.bassTarget > this.bassCur ? 0.06 : 0.3);
@@ -154,14 +180,30 @@ class KaleidoscopeInstance implements EffectInstance {
     }
 
     const pulse = clamp(this.bassCur * this.audioDrive * this.intensityCur, 0, 1);
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    this.spinAngle += dt * (0.02 + 0.5 * this.spinSpeed) * motion * (1 + 0.8 * pulse);
-    this.flowTime += dt * (0.2 + 0.6 * this.spinSpeed) * motion;
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
+
+    // Both phases are ANALYTIC, not integrated (audit R1). They used to be
+    // `spinAngle += dt · rate · (1 + 0.8·pulse)` and `flowTime += dt · rate`, whose values
+    // depended on the frames and audio this particular window happened to see: two monitors drifted
+    // out of phase permanently — visible here as two mandalas rotated differently — and a reloaded
+    // window restarted from zero. Now both are pure functions of shared scene time, so every window
+    // computes the same mandala and a reload rejoins exactly.
+    const spin = sceneSeconds * (0.02 + 0.5 * this.spinSpeed) * motionRate + SPIN_SURGE * pulse;
+    // Flow had no audio term before Epic 11 and keeps none — adding a surge here would change the
+    // effect's audio character rather than preserve it. It stays unwrapped because the fbm domain
+    // offset it feeds has no period to wrap to; scene time rebases per era, keeping it small.
+    const flow = sceneSeconds * (0.2 + 0.6 * this.spinSpeed) * motionRate;
 
     const u = this.material.uniforms;
-    u.uTime.value = timeMs / 1000;
-    u.uSpin.value = this.spinAngle;
-    u.uFlow.value = this.flowTime;
+    u.uTime.value = sceneSeconds;
+    // Wrapped, not clamped: the mandala's rotation is periodic, so mod 2pi is invisible.
+    u.uSpin.value = spin - Math.floor(spin / TWO_PI) * TWO_PI;
+    u.uFlow.value = flow;
     u.uSegments.value = this.segments;
     u.uZoom.value = this.zoomCur + 0.25 * pulse; // bass pumps the zoom
     u.uPulse.value = pulse;

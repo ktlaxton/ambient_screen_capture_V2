@@ -14,7 +14,25 @@ import type {
 } from '../types';
 import { paletteStops, readPaletteId, samplePalette } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf, type SceneUniforms } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Drift-phase surge per unit of eased bass (scene-time seconds). Bass used to *accelerate* the
+ * integrated drift clock; the analytic form adds a bounded forward offset instead, so a beat
+ * still shoves the curtains along and then relaxes, without the phase depending on history.
+ * Sized from the old boost (up to +90% of a 0.1+0.45*sway base) so the swell reads the same.
+ */
+const DRIFT_SURGE = 0.4;
+
+/**
+ * Travel of the bass surge pulse along a curtain per unit of eased bass. The pulse repeats every
+ * 1.0 of phase, so a value below 1 keeps a beat to a partial lap — it glides forward and eases
+ * back rather than lapping the curtain, which is how the integrated version read at 0.55/s.
+ */
+const SURGE_TRAVEL = 0.55;
 
 const DEFAULTS = {
   ribbons: 4,
@@ -51,7 +69,7 @@ function seedPalette(out: Float32Array, zones: number): void {
   }
 }
 
-interface AuroraUniforms {
+interface AuroraUniforms extends SceneUniforms {
   uResolution: { value: THREE.Vector2 };
   uTime: { value: number };
   uDrift: { value: number };
@@ -112,16 +130,19 @@ class AuroraInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  // Accumulated motion clocks (advance speed is audio/intensity modulated).
-  private drift = 0;
-  private surgePhase = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
 
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.relation = ctx.windowConfig?.relation ?? 'none';
+    // Epic 11 (FR8): one palette for the whole scene. Picking the source edge per window (and
+    // reversing it for monitors left of the source) would give the same scene column two
+    // different curtain colors on either side of a bezel — a color seam. The curtain bases sit
+    // at the bottom of the scene, so the scene-wide choice is the bottom edge, i.e. 'none'.
+    this.relation = 'none';
 
     this.edgeCur = new Float32Array(this.zones * 3);
     this.edgeTarget = new Float32Array(this.zones * 3);
@@ -152,12 +173,15 @@ class AuroraInstance implements EffectInstance {
       uBrightness: { value: this.brightnessCur },
       uEdge: { value: this.edgeTexture },
       uDominant: { value: this.dominantCur },
+      // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+      // lifetime: the host recreates the effect when the scene changes.
+      ...createSceneUniforms(sceneViewOf(ctx)),
     };
 
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: ctx.preview ? { PATH_OCTAVES: 2, DETAIL: 0 } : { PATH_OCTAVES: 4, DETAIL: 1 },
       depthTest: false,
       depthWrite: false,
@@ -246,8 +270,12 @@ class AuroraInstance implements EffectInstance {
     this.trebleTarget = clamp(bandAvg(bands, 0.75, 1), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     // Audio easing: fast attack so beats land, slower release so surges bloom.
     this.bassCur += (this.bassTarget - this.bassCur) *
@@ -282,14 +310,26 @@ class AuroraInstance implements EffectInstance {
     }
     this.dominantCur.lerp(this.dominantTarget, kEdge);
 
-    // Motion clocks: intensity scales everything; bass swells the drift.
+    // Motion phases are ANALYTIC, not integrated (architecture D1 / audit R1). They used to be
+    // `drift += dt * speed * bassBoost` and `surgePhase += dt * (base + k * bass)`, whose values
+    // depended on the whole history of frames and audio this particular window happened to see —
+    // two monitors drifted apart permanently and a reloaded window restarted from zero. Now both
+    // are pure functions of shared scene time plus a BOUNDED bass surge, so every window computes
+    // the same phase and a reload rejoins exactly.
     const drive = this.audioDrive;
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    this.drift += dt * (0.1 + 0.45 * this.swayCur) * motion * (1 + 0.9 * this.bassCur * drive);
-    this.surgePhase += dt * (0.03 + 0.55 * this.bassCur * drive * this.intensityCur);
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
+    const drift = sceneSeconds * (0.1 + 0.45 * this.swayTarget) * motionRate +
+      DRIFT_SURGE * this.bassCur * drive;
+    const surgePhase = sceneSeconds * 0.03 +
+      SURGE_TRAVEL * this.bassCur * drive * this.intensityCur;
 
-    this.uniforms.uTime.value = timeMs / 1000;
-    this.uniforms.uDrift.value = this.drift;
+    this.uniforms.uTime.value = sceneSeconds;
+    this.uniforms.uDrift.value = drift;
     this.uniforms.uRibbons.value = this.ribbons;
     this.uniforms.uSway.value = clamp(
       this.swayCur * (0.35 + 0.65 * this.intensityCur) * (1 + 1.1 * this.bassCur * drive),
@@ -303,7 +343,7 @@ class AuroraInstance implements EffectInstance {
       0,
       1,
     );
-    this.uniforms.uSurgePhase.value = this.surgePhase;
+    this.uniforms.uSurgePhase.value = surgePhase;
     this.uniforms.uBrightness.value = this.brightnessCur;
 
     if (this.cssWidth > 0 && this.cssHeight > 0) {

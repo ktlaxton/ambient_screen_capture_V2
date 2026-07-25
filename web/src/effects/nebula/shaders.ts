@@ -1,8 +1,11 @@
 // GLSL for Nebula: ridged + standard fbm domain-warped color clouds with a
 // hash-grid starfield. Wispier and slower than plasma — clouds tear into
-// filaments via the ridged octave, stars twinkle from wall-clock time and
+// filaments via the ridged octave, stars twinkle from the scene clock and
 // flare with treble. Colors come from the shared 256x1 palette LUT.
 // GLSL1-style source; OCTAVES from material.defines (5 full, 3 preview).
+//
+// Epic 11: the fragment shader is prefixed with SCENE_SPACE_CHUNK by index.ts, which supplies
+// uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/scenePixelFromLocal().
 
 export const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
@@ -15,8 +18,8 @@ void main() {
 
 export const FRAGMENT_SHADER = /* glsl */ `
 uniform vec2 uResolution;
-uniform float uTime;        // wall-clock seconds (twinkle/dither stay alive if frames stop)
-uniform float uDrift;       // CPU-accumulated drift time (speed already audio/intensity modulated)
+uniform float uTime;        // shared scene seconds — identical in every window (Epic 11, FR9)
+uniform float uDrift;       // analytic drift phase (speed already audio/intensity modulated)
 uniform float uScale;       // field scale (param, eased)
 uniform float uStars;       // star density/brightness 0..1
 uniform float uShimmer;     // treble-driven star flare 0..1
@@ -68,8 +71,12 @@ float ridged(vec2 p) {
 }
 
 void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
-  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * uScale;
+  // Epic 11: one nebula spans the whole desktop. Sampling in SCENE uv (and using the SCENE
+  // aspect, not this monitor's) is what makes the clouds and the starfield continue across a
+  // bezel instead of every monitor showing its own copy.
+  vec2 sUv = sceneUvFromLocal(vUv);
+  float aspect = sceneAspectRatio();
+  vec2 p = (sUv - 0.5) * vec2(aspect, 1.0) * uScale;
 
   float t = uDrift;
   p += vec2(t * 0.020, -t * 0.013); // very slow base advection
@@ -96,7 +103,7 @@ void main() {
 
   // Starfield: sparse hash grid; each star twinkles on its own phase and
   // flares with treble (uShimmer). Stars dim where clouds are thick.
-  vec2 sp = (vUv - 0.5) * vec2(aspect, 1.0) * 42.0;
+  vec2 sp = (sUv - 0.5) * vec2(aspect, 1.0) * 42.0;
   vec2 cell = floor(sp);
   float star = hash12(cell);
   float thresh = 1.0 - 0.06 * uStars;
@@ -111,7 +118,9 @@ void main() {
 
   col *= uBrightness;
 
-  float dn = hash12(gl_FragCoord.xy + fract(uTime) * 31.7) - 0.5;
+  // Keyed on the DESKTOP pixel so the dither pattern is continuous across a seam too, not
+  // restarted per window.
+  float dn = hash12(scenePixelFromLocal(vUv) + fract(uTime) * 31.7) - 0.5;
   col += dn * (1.0 / 255.0);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);

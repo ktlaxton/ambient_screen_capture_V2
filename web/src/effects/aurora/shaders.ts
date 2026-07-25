@@ -5,6 +5,9 @@
 // GLSL1-style source — three injects precision + built-in attributes/uniforms
 // and rewrites texture2D for WebGL2. PATH_OCTAVES/DETAIL come from
 // material.defines (4/1 fullscreen, 2/0 preview).
+//
+// Epic 11: the fragment shader is prefixed with SCENE_SPACE_CHUNK by index.ts, which supplies
+// uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/scenePixelFromLocal().
 
 export const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
@@ -17,8 +20,8 @@ void main() {
 
 export const FRAGMENT_SHADER = /* glsl */ `
 uniform vec2 uResolution;
-uniform float uTime;        // wall-clock seconds — twinkle/dither/idle motion never stop
-uniform float uDrift;       // CPU-accumulated curtain motion time (intensity/bass modulated)
+uniform float uTime;        // shared scene seconds — identical in every window (Epic 11, FR9)
+uniform float uDrift;       // analytic curtain motion phase (intensity/bass modulated)
 uniform int uRibbons;       // active curtain count (2..6)
 uniform float uSway;        // effective sway amplitude (param * intensity * bass boost)
 uniform float uTint;        // 0 = pure screen palette, 1 = classic aurora green/violet
@@ -78,25 +81,29 @@ float fbm(vec2 p) {
 }
 
 void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
-  float x = vUv.x * aspect; // aspect-corrected horizontal coordinate
+  // Epic 11: the curtains, the sky gradient and the stars are ONE composition spanning the whole
+  // desktop, so every position below is scene uv and the horizontal coordinate uses the SCENE
+  // aspect — a curtain that leaves this monitor continues in the next one.
+  vec2 sUv = sceneUvFromLocal(vUv);
+  float aspect = sceneAspectRatio();
+  float x = sUv.x * aspect; // aspect-corrected horizontal coordinate
 
   // --- Night sky: deep gradient (#020308 zenith -> #0a0f1e horizon) ---
   vec3 col = mix(
     vec3(0.0392, 0.0588, 0.1176),
     vec3(0.0078, 0.0118, 0.0314),
-    smoothstep(0.0, 0.75, vUv.y)
+    smoothstep(0.0, 0.75, sUv.y)
   );
 
   // --- Ultra-dim starfield: hashed cells, very slow twinkle, upper sky only ---
-  vec2 sg = vec2(x, vUv.y) * 70.0;
+  vec2 sg = vec2(x, sUv.y) * 70.0;
   vec2 cell = floor(sg);
   float sh = hash12(cell);
   if (sh > 0.978) {
     vec2 sp = vec2(hash12(cell + 7.1), hash12(cell + 13.7)) * 0.8 + 0.1;
     float sd = length(fract(sg) - sp);
     float tw = 0.6 + 0.4 * sin(uTime * (0.22 + sh * 0.5) + sh * 61.0);
-    float star = smoothstep(0.10, 0.0, sd) * tw * smoothstep(0.22, 0.65, vUv.y);
+    float star = smoothstep(0.10, 0.0, sd) * tw * smoothstep(0.22, 0.65, sUv.y);
     col += vec3(0.55, 0.65, 0.85) * star * 0.06;
   }
 
@@ -109,7 +116,7 @@ void main() {
     float seed = fi * 17.39 + 3.1;
 
     // Lower-border path: stacked base heights + fbm drift. Sway controls the
-    // ripple amplitude; an always-on wall-clock term keeps an idle breath.
+    // ripple amplitude; an always-on scene-clock term keeps an idle breath.
     float baseY = mix(0.14, 0.52, (fi + 0.5) / n) + (hash11(seed) - 0.5) * 0.10;
     vec2 pp = vec2(
       x * (1.05 + 0.30 * hash11(seed + 4.2)) + seed,
@@ -119,7 +126,7 @@ void main() {
       + (fbm(pp) - 0.5) * (0.07 + 0.30 * uSway)
       + 0.012 * sin(uTime * 0.05 + seed * 2.7);
 
-    float dy = vUv.y - path;
+    float dy = sUv.y - path;
     if (dy < -0.10) continue; // pixel is well below this curtain's border
 
     // Vertical luminance profile: sharp lower border, long exponential fade
@@ -143,7 +150,7 @@ void main() {
 
     // Bass surge: a bright pulse traveling along the curtain. (Squared by
     // hand — pow() with a negative base is undefined in GLSL.)
-    float sd2 = (fract(vUv.x * 0.5 + fi * 0.31 - uSurgePhase * (0.8 + 0.3 * hash11(seed + 7.7))) - 0.5) * 3.6;
+    float sd2 = (fract(sUv.x * 0.5 + fi * 0.31 - uSurgePhase * (0.8 + 0.3 * hash11(seed + 7.7))) - 0.5) * 3.6;
     float surge = uSurge * exp(-sd2 * sd2);
 
     float amp = 0.55 + 0.45 * hash11(seed + 12.0);
@@ -151,7 +158,7 @@ void main() {
 
     // Color: screen edge palette sampled along x at the base, fading toward a
     // cooler tip; uTint crossfades the whole gradient to classic aurora colors.
-    float px = clamp(vUv.x + (hash11(seed + 9.4) - 0.5) * 0.18, 0.0, 1.0);
+    float px = clamp(sUv.x + (hash11(seed + 9.4) - 0.5) * 0.18, 0.0, 1.0);
     vec3 screenCol = texture2D(uEdge, vec2(px, 0.5)).rgb;
     vec3 screenTip = mix(screenCol, uDominant, 0.5) * vec3(0.55, 0.65, 0.95);
     vec3 classicBase = AURORA_GREEN * (0.85 + 0.30 * hash11(seed + 1.3));
@@ -172,8 +179,9 @@ void main() {
 
   col *= uBrightness;
 
-  // Temporal hash dither (~1 LSB) to break banding in the dark sky.
-  float dn = hash12(gl_FragCoord.xy + fract(uTime) * 29.3) - 0.5;
+  // Temporal hash dither (~1 LSB) to break banding in the dark sky. Keyed on the DESKTOP pixel
+  // so the dither pattern is continuous across a seam too, not restarted per window.
+  float dn = hash12(scenePixelFromLocal(vUv) + fract(uTime) * 29.3) - 0.5;
   col += dn * (1.0 / 255.0);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);

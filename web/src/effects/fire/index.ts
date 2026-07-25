@@ -20,7 +20,18 @@ import {
 } from '../shared/screenLut';
 import { readPaletteId } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf, type SceneUniforms } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Rise-phase surge per unit of eased heat (scene-time seconds). Bass used to *multiply* the rate of
+ * an integrated clock; the analytic form adds a bounded forward offset instead, so a kick still
+ * lifts the flames (~0.1 of the scene height at full heat) and then relaxes, without the phase
+ * depending on the history of frames and audio this particular window happened to see.
+ */
+const RISE_SURGE = 0.15;
 
 const DEFAULTS = {
   height: 0.65,
@@ -31,6 +42,19 @@ const DEFAULTS = {
   palette: 'ember',
 } as const;
 
+interface FireUniforms extends SceneUniforms {
+  uResolution: { value: THREE.Vector2 };
+  uTime: { value: number };
+  uRise: { value: number };
+  uHeight: { value: number };
+  uTurbulence: { value: number };
+  uHeat: { value: number };
+  uEmbers: { value: number };
+  uBrightness: { value: number };
+  uPalette: { value: THREE.DataTexture };
+  [uniform: string]: THREE.IUniform;
+}
+
 class FireInstance implements EffectInstance {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -39,6 +63,7 @@ class FireInstance implements EffectInstance {
   private readonly material: THREE.ShaderMaterial;
   private readonly palette: THREE.DataTexture;
   private readonly lutData: Uint8Array;
+  private readonly uniforms: FireUniforms;
   private readonly dprCap: number;
   private readonly mirror: boolean;
 
@@ -63,13 +88,17 @@ class FireInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private riseTime = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): one palette for the whole scene. The old per-window mirror flipped the
+    // gradient for monitors left of the source, which in a unified scene would map the same heat
+    // value to two different colors on either side of a bezel — a color seam through the flames.
+    this.mirror = false;
 
     stopsFromPalette(DEFAULTS.palette, this.stopsTarget);
     this.stopsCur.set(this.stopsTarget);
@@ -86,20 +115,25 @@ class FireInstance implements EffectInstance {
       depth: false,
     });
 
+    this.uniforms = {
+      uResolution: { value: new THREE.Vector2(1, 1) },
+      uTime: { value: 0 },
+      uRise: { value: 0 },
+      uHeight: { value: this.heightCur },
+      uTurbulence: { value: this.turbulenceCur },
+      uHeat: { value: 0 },
+      uEmbers: { value: this.embers },
+      uBrightness: { value: this.brightnessCur },
+      uPalette: { value: this.palette },
+      // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+      // lifetime: the host recreates the effect when the scene changes.
+      ...createSceneUniforms(sceneViewOf(ctx)),
+    };
+
     this.material = new THREE.ShaderMaterial({
-      uniforms: {
-        uResolution: { value: new THREE.Vector2(1, 1) },
-        uTime: { value: 0 },
-        uRise: { value: 0 },
-        uHeight: { value: this.heightCur },
-        uTurbulence: { value: this.turbulenceCur },
-        uHeat: { value: 0 },
-        uEmbers: { value: this.embers },
-        uBrightness: { value: this.brightnessCur },
-        uPalette: { value: this.palette },
-      },
+      uniforms: this.uniforms,
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: { OCTAVES: ctx.preview ? 3 : 5 },
       depthTest: false,
       depthWrite: false,
@@ -127,8 +161,12 @@ class FireInstance implements EffectInstance {
     this.bassTarget = clamp(bandAvg(bands, 0, 0.25) * (0.5 + 0.5 * frame.audio.intensity), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     // Fast attack so kicks flare instantly; slow release so flames settle.
     this.bassCur += (this.bassTarget - this.bassCur) *
@@ -155,12 +193,29 @@ class FireInstance implements EffectInstance {
     }
 
     const heat = clamp(this.bassCur * this.audioDrive * this.intensityCur, 0, 1);
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    this.riseTime += dt * (0.45 + 0.55 * this.heightCur) * motion * (1 + 0.7 * heat);
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
 
-    const u = this.material.uniforms;
-    u.uTime.value = timeMs / 1000;
-    u.uRise.value = this.riseTime;
+    // Rise phase is ANALYTIC, not integrated (architecture D1 / audit R1). It used to be
+    // `riseTime += dt * f(height) * motion * (1 + 0.7 * heat)`, whose value depended on the whole
+    // history of frames and audio this window happened to see — two monitors drifted apart
+    // permanently and a reloaded window restarted from zero, so a flame crossing a bezel would
+    // kink. Now it is a pure function of shared scene time plus a BOUNDED heat surge.
+    //
+    // The rate reads the RAW height param, not the eased `heightCur`: an analytic phase multiplies
+    // absolute scene time by its rate, so a rate that ramps over ~0.5 s would sweep the phase by
+    // (rate delta * sceneSeconds) — minutes into a session that is a violent whoosh. A step change
+    // while the slider moves is the smaller artifact.
+    const baseRise = sceneSeconds * (0.45 + 0.55 * this.heightTarget) * motionRate;
+    const surge = RISE_SURGE * heat;
+
+    const u = this.uniforms;
+    u.uTime.value = sceneSeconds;
+    u.uRise.value = baseRise + surge;
     u.uHeight.value = this.heightCur * (0.35 + 0.65 * this.intensityCur);
     u.uTurbulence.value = this.turbulenceCur;
     u.uHeat.value = heat;
@@ -202,7 +257,7 @@ class FireInstance implements EffectInstance {
     );
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
-    (this.material.uniforms.uResolution.value as THREE.Vector2).set(width * dpr, height * dpr);
+    this.uniforms.uResolution.value.set(width * dpr, height * dpr);
   }
 
   dispose(): void {

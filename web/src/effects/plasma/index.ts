@@ -21,7 +21,17 @@ import {
 } from '../shared/screenLut';
 import { readPaletteId } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf, type SceneUniforms } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Flow-phase surge per unit of eased bass (scene-time seconds). Bass used to *accelerate* an
+ * integrated clock; the analytic form adds a bounded forward offset instead, so a beat still
+ * pushes the clouds along and then relaxes, without the phase depending on history.
+ */
+const FLOW_SURGE = 0.55;
 
 const DEFAULTS = {
   scale: 1.4,
@@ -32,7 +42,7 @@ const DEFAULTS = {
   palette: 'neon',
 } as const;
 
-interface PlasmaUniforms {
+interface PlasmaUniforms extends SceneUniforms {
   uResolution: { value: THREE.Vector2 };
   uTime: { value: number };
   uFlow: { value: number };
@@ -85,13 +95,17 @@ class PlasmaInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private flowTime = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): one palette for the whole scene. The old per-window mirror flipped the
+    // gradient for monitors left of the source, which in a unified scene would render the same
+    // field value as two different colors on either side of a bezel — a color seam.
+    this.mirror = false;
 
     seedStops(this.stopsCur);
     this.stopsTarget.set(this.stopsCur);
@@ -117,12 +131,15 @@ class PlasmaInstance implements EffectInstance {
       uShimmer: { value: 0 },
       uBrightness: { value: this.brightnessCur },
       uPalette: { value: this.palette },
+      // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+      // lifetime: the host recreates the effect when the scene changes.
+      ...createSceneUniforms(sceneViewOf(ctx)),
     };
 
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: { OCTAVES: ctx.preview ? 3 : 5 },
       depthTest: false,
       depthWrite: false,
@@ -152,8 +169,12 @@ class PlasmaInstance implements EffectInstance {
     this.trebleTarget = clamp(bandAvg(bands, 0.75, 1), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     // Audio easing: fast attack so beats land, slower release so they bloom out.
     this.bassCur += (this.bassTarget - this.bassCur) *
@@ -182,13 +203,25 @@ class PlasmaInstance implements EffectInstance {
       this.lutDirty = false;
     }
 
-    // Bass raises warp amplitude + flow speed up to +60%, scaled by globals.intensity.
+    // Bass raises warp amplitude, and surges the flow forward.
     const boost = 1 + 0.6 * this.bassCur * this.audioDrive * this.intensityCur;
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    this.flowTime += dt * (0.06 + 1.7 * this.flowSpeed) * motion * boost;
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
 
-    this.uniforms.uTime.value = timeMs / 1000;
-    this.uniforms.uFlow.value = this.flowTime;
+    // Flow phase is ANALYTIC, not integrated (architecture D1 / audit R1). It used to be
+    // `flowTime += dt * speed * boost`, whose value depended on the whole history of frames and
+    // audio this particular window happened to see — two monitors drifted apart permanently and a
+    // reloaded window restarted from zero. Now it is a pure function of shared scene time plus a
+    // BOUNDED audio surge, so every window computes the same phase and a reload rejoins exactly.
+    const baseFlow = sceneSeconds * (0.06 + 1.7 * this.flowSpeed) * motionRate;
+    const surge = FLOW_SURGE * this.bassCur * this.audioDrive * this.intensityCur;
+
+    this.uniforms.uTime.value = sceneSeconds;
+    this.uniforms.uFlow.value = baseFlow + surge;
     this.uniforms.uScale.value = this.scaleCur;
     this.uniforms.uWarp.value = this.warpCur * boost;
     this.uniforms.uShimmer.value = clamp(

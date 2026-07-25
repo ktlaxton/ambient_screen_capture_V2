@@ -4,6 +4,12 @@
 // attribute uploads). Edge colors arrive via a zonesPerEdge x 4 DataTexture,
 // audio via a 16-slot uniform array — everything is dt-eased on the CPU so the
 // visuals stay silky even when the engine stream stutters or stops.
+//
+// Epic 11: there is now ONE population for the whole virtual desktop. The wrap box spans the
+// scene, the camera frames the scene, and each window crops the shared projection to its own
+// viewport (see shaders.ts) — so a mote at a bezel is drawn identically by both neighbours.
+// Nothing here may be random or history-dependent: the population comes from the scene seed
+// (population.ts) and both motion clocks are analytic functions of shared scene time.
 import * as THREE from 'three';
 import type { EffectParams, FramePayload, RGB } from '../../shared/bridge';
 import type {
@@ -15,6 +21,16 @@ import type {
 import { paletteStops, readPaletteId, samplePalette } from '../shared/palettes';
 import { clamp, easeFactor, readNumber, readBoolean } from '../shared/params';
 import { applyBlendMode, readBlendMode, BLEND_OPTIONS, type BlendMode } from '../shared/blend';
+import {
+  createSceneUniforms,
+  sceneAspect,
+  sceneViewOf,
+  type SceneUniforms,
+  type SceneView,
+} from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
+import { buildParticleAttributes, flowPhaseOffset, populationAreaScale } from './population';
 import { BG_FRAGMENT, BG_VERTEX, POINTS_FRAGMENT, POINTS_VERTEX } from './shaders';
 
 const DEFAULTS = {
@@ -37,6 +53,16 @@ const BOUNDS_MARGIN = 1.18; // covers camera sway + the ±3° roll
 // All swirl frequencies are multiples of 0.01, so flow time can wrap at 200*PI
 // without any visible discontinuity (keeps sin() args small on long sessions).
 const FLOW_WRAP = 200 * Math.PI;
+/**
+ * Swirl-phase advance per unit of "bass + kick" energy, in scene-time seconds (audit R1). The old
+ * form multiplied the *rate* of an integrated clock, so a beat's effect depended on the entire
+ * history of frames that window happened to render. This adds a bounded forward offset instead: a
+ * beat still shoves the swirl along and then relaxes, but the phase is a pure function of shared
+ * scene time + shared audio, so every monitor computes the same value and a reload rejoins exactly.
+ */
+const FLOW_SURGE = 0.9;
+/** Same bounded-surge trick for the slow base drift (audit R1). */
+const DRIFT_SURGE = 0.12;
 
 /** Resample a variable-length 0..1 band array into a fixed 16-slot array by fraction. */
 function resampleBands(src: number[], dst: Float32Array): void {
@@ -97,36 +123,24 @@ function seedDefaultPalette(target: Float32Array, zones: number): void {
   }
 }
 
-/** Static attributes: home position + seed + (size factor, band affinity, palette coord, hue jitter). */
-function buildGeometry(count: number): THREE.BufferGeometry {
+/** Static attributes: home position + seed + (size factor, band affinity, palette coord, hue jitter).
+ *  Values come from the shared scene seed (population.ts) so every window builds the SAME field. */
+function buildGeometry(count: number, seed: number): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 3);
-  const seed = new Float32Array(count * 4);
-  const props = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    pos[i * 3] = Math.random() * 2 - 1;
-    pos[i * 3 + 1] = Math.random() * 2 - 1;
-    pos[i * 3 + 2] = Math.random() * 2 - 1;
-    for (let c = 0; c < 4; c++) seed[i * 4 + c] = Math.random();
-    props[i * 4] = 0.45 + 1.15 * Math.pow(Math.random(), 1.6); // many small, few large
-    props[i * 4 + 1] = Math.random(); // band affinity
-    props[i * 4 + 2] = Math.random(); // palette coord (dominant-blend bias)
-    props[i * 4 + 3] = Math.random(); // hue jitter
-  }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-  geo.setAttribute('aProps', new THREE.BufferAttribute(props, 4));
+  const attrs = buildParticleAttributes(count, seed);
+  geo.setAttribute('position', new THREE.BufferAttribute(attrs.position, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(attrs.seed, 4));
+  geo.setAttribute('aProps', new THREE.BufferAttribute(attrs.props, 4));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   return geo;
 }
 
-interface PointsUniforms {
+interface PointsUniforms extends SceneUniforms {
   uFlowTime: { value: number };
   uDriftTime: { value: number };
   uFlowAmp: { value: number };
   uKick: { value: number };
   uBounds: { value: THREE.Vector3 };
-  uFlip: { value: THREE.Vector2 };
   uPointScale: { value: number };
   uSizeBase: { value: number };
   uMaxPoint: { value: number };
@@ -139,10 +153,9 @@ interface PointsUniforms {
   [uniform: string]: THREE.IUniform;
 }
 
-interface BgUniforms {
+interface BgUniforms extends SceneUniforms {
   uDominant: { value: THREE.Color };
   uBrightness: { value: number };
-  uAspect: { value: THREE.Vector2 };
   [uniform: string]: THREE.IUniform;
 }
 
@@ -199,15 +212,36 @@ class ParticlesInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private flowTime = Math.random() * FLOW_WRAP;
-  private driftTime = 0;
+  /** Scene-wide swirl-phase offset (audit R3) — one value the whole desktop shares. */
+  private readonly flowPhase: number;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private particleCount: number;
   private cssWidth: number;
   private cssHeight: number;
 
+  /** This window's placement in the desktop-wide scene; fixed for the instance's lifetime. */
+  private readonly view: SceneView;
+  /**
+   * Whole-desktop aspect — the camera and wrap box use this, never the window's own aspect.
+   * Exception: an identity view (single monitor, or a preview with no payload at all, where the
+   * bounds are the meaningless 1x1 unit rect) tracks the canvas aspect instead, which reproduces
+   * the pre-Epic-11 framing exactly (FR4).
+   */
+  private sceneAspectRatio: number;
+  /** Desktop area / this viewport's area, capped (see populationAreaScale). */
+  private readonly areaScale: number;
+
   constructor(ctx: EffectContext) {
     this.previewMode = ctx.preview;
     this.dprCap = ctx.preview ? 1 : 1.5;
+    this.view = sceneViewOf(ctx);
+    this.sceneAspectRatio = sceneAspect(this.view);
+    this.areaScale = populationAreaScale(
+      this.view.bounds.width * this.view.bounds.height,
+      this.view.viewport.width * this.view.viewport.height,
+    );
+    this.flowPhase = flowPhaseOffset(this.view.seed, FLOW_WRAP);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: ctx.canvas,
@@ -219,24 +253,23 @@ class ParticlesInstance implements EffectInstance {
     });
     this.renderer.setClearColor(0x05060a, 1);
 
-    this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 10);
+    // The camera frames the WHOLE scene, so its projection is window-independent; resize() no
+    // longer touches the aspect. Each window then crops that projection to its own viewport.
+    this.camera = new THREE.PerspectiveCamera(FOV_DEG, this.sceneAspectRatio, 0.1, 10);
     this.camera.position.set(0, 0, CAM_Z);
 
     this.ensureEdgeTexture(8);
 
-    const relation = ctx.windowConfig?.relation ?? 'none';
-    const flip = new THREE.Vector2(
-      relation === 'left' || relation === 'right' ? 1 : 0,
-      relation === 'above' || relation === 'below' ? 1 : 0,
-    );
+    // Epic 11 (FR8): no per-window mirror. The old uFlip flipped the edge-palette lookup for
+    // monitors beside the source, which in one shared scene would color the same mote differently
+    // on either side of a bezel.
 
     this.uniforms = {
-      uFlowTime: { value: this.flowTime },
+      uFlowTime: { value: this.flowPhase },
       uDriftTime: { value: 0 },
       uFlowAmp: { value: 0.08 },
       uKick: { value: 0 },
       uBounds: { value: new THREE.Vector3(2, 2, HALF_DEPTH) },
-      uFlip: { value: flip },
       uPointScale: { value: 500 },
       uSizeBase: { value: 0.045 },
       uMaxPoint: { value: ctx.preview ? 64 : 110 },
@@ -246,11 +279,15 @@ class ParticlesInstance implements EffectInstance {
       uDominant: { value: this.dominantColor },
       uBands: { value: this.bandsCur },
       uBrightness: { value: 1 },
+      // Where this window sits in the desktop-wide scene (Epic 11).
+      ...createSceneUniforms(this.view),
     };
 
     this.pointsMaterial = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
-      vertexShader: POINTS_VERTEX,
+      // The vertex shader (not the fragment shader) does the scene->window remap here, because
+      // that is where a particle's desktop position turns into a clip-space position.
+      vertexShader: SCENE_SPACE_CHUNK + POINTS_VERTEX,
       fragmentShader: POINTS_FRAGMENT,
       transparent: true,
       blending: THREE.AdditiveBlending,
@@ -259,7 +296,10 @@ class ParticlesInstance implements EffectInstance {
     });
 
     this.particleCount = this.desiredCount();
-    this.points = new THREE.Points(buildGeometry(this.particleCount), this.pointsMaterial);
+    this.points = new THREE.Points(
+      buildGeometry(this.particleCount, this.view.seed),
+      this.pointsMaterial,
+    );
     this.points.frustumCulled = false;
     this.scene.add(this.points);
 
@@ -267,12 +307,12 @@ class ParticlesInstance implements EffectInstance {
     this.bgUniforms = {
       uDominant: { value: this.dominantColor },
       uBrightness: { value: 1 },
-      uAspect: { value: new THREE.Vector2(1, 1) },
+      ...createSceneUniforms(this.view),
     };
     this.bgMaterial = new THREE.ShaderMaterial({
       uniforms: this.bgUniforms,
       vertexShader: BG_VERTEX,
-      fragmentShader: BG_FRAGMENT,
+      fragmentShader: SCENE_SPACE_CHUNK + BG_FRAGMENT,
       depthTest: false,
       depthWrite: false,
     });
@@ -293,7 +333,9 @@ class ParticlesInstance implements EffectInstance {
 
   private desiredCount(): number {
     const base = this.previewMode ? PREVIEW_COUNT : FULL_COUNT;
-    return Math.max(400, Math.round(base * this.density));
+    // areaScale keeps the desk from looking sparse now that one population covers all monitors,
+    // while the cap inside populationAreaScale keeps per-window vertex work bounded (NFR1).
+    return Math.max(400, Math.round(base * this.density * this.areaScale));
   }
 
   private ensureEdgeTexture(zones: number): void {
@@ -363,9 +405,13 @@ class ParticlesInstance implements EffectInstance {
     this.prevFrameBass = bass;
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value (flow phase, sprite
+    // size, colors) matches at the bezel.
     const t = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, t);
+    this.lastSceneSeconds = t;
 
     // --- easing: audio (fast attack / slow release), palette, params, globals ---
     for (let i = 0; i < BAND_SLOTS; i++) {
@@ -407,16 +453,29 @@ class ParticlesInstance implements EffectInstance {
     this.intensityCur += (this.intensityTarget - this.intensityCur) * kParam;
     this.brightnessCur += (this.brightnessTarget - this.brightnessCur) * kParam;
 
-    // --- motion integration: base drift always alive, bass/intensity add surge ---
+    // --- motion phase: ANALYTIC, not integrated (audit R1) ---
+    // Both clocks used to accumulate `dt * rate(audio)`, so their value depended on the entire
+    // history of frames and audio *this* window saw: two monitors drifted apart permanently and a
+    // reloaded window restarted from zero. Now each is a pure function of shared scene time plus a
+    // BOUNDED audio surge, so every window computes the same phase and a reload rejoins exactly.
     const punch = this.audioPunch * this.intensityCur;
-    const motionScale = 0.25 + 0.75 * this.intensityCur;
-    const bassBoost = 1 + (0.9 * this.bassCur + 0.5 * this.kickCur) * punch;
-    this.flowTime = (this.flowTime + dt * (0.18 + 1.4 * this.flowCur) * motionScale * bassBoost) % FLOW_WRAP;
-    this.driftTime += dt * 0.035 * motionScale * (1 + 0.5 * this.bassCur * punch);
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionScale = 0.25 + 0.75 * this.intensityTarget;
+    const energy = 0.9 * this.bassCur + 0.5 * this.kickCur;
+    // The wrap-safety trick survives, applied to the analytic value: swirl frequencies are all
+    // multiples of 0.01, so folding at 200*PI is invisible and keeps sin() args small forever.
+    const flowTime =
+      (this.flowPhase + t * (0.18 + 1.4 * this.flowTarget) * motionScale + FLOW_SURGE * energy * punch) %
+      FLOW_WRAP;
+    const driftTime = t * 0.035 * motionScale + DRIFT_SURGE * this.bassCur * punch;
 
     const halfY = this.uniforms.uBounds.value.y;
-    this.uniforms.uFlowTime.value = this.flowTime;
-    this.uniforms.uDriftTime.value = this.driftTime;
+    this.uniforms.uFlowTime.value = flowTime;
+    this.uniforms.uDriftTime.value = driftTime;
     this.uniforms.uFlowAmp.value =
       (0.05 + 0.16 * this.flowCur) * (0.35 + 0.65 * this.intensityCur) *
       (1 + 0.5 * this.bassCur * punch) * (halfY * 0.5);
@@ -459,7 +518,7 @@ class ParticlesInstance implements EffectInstance {
     const count = this.desiredCount();
     if (count !== this.particleCount) {
       const old = this.points.geometry;
-      this.points.geometry = buildGeometry(count);
+      this.points.geometry = buildGeometry(count, this.view.seed);
       old.dispose();
       this.particleCount = count;
     }
@@ -481,18 +540,24 @@ class ParticlesInstance implements EffectInstance {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
 
-    const aspect = width / height;
-    this.camera.aspect = aspect;
+    // The camera aspect is the SCENE's, so the shared projection stays identical in every window
+    // regardless of window size; only the crop and the pixel scale are local. The identity case is
+    // the one window that IS the scene, so there it follows the canvas (see sceneAspectRatio).
+    if (this.view.identity) {
+      this.sceneAspectRatio = width / height;
+      this.camera.aspect = this.sceneAspectRatio;
+    }
     this.camera.updateProjectionMatrix();
 
     // Wrap box sized to the frustum at the FAR particle plane (+ margin) so the
-    // mod-space never shows empty borders, even with the camera sway/roll.
+    // mod-space never shows empty borders, even with the camera sway/roll. Sized by the SCENE
+    // aspect: the box is the whole desktop, and the mod wrap must therefore happen at the desk's
+    // edges, not at every bezel (which would duplicate motes per monitor).
     const halfFovRad = (FOV_DEG * Math.PI) / 360;
     const halfH = Math.tan(halfFovRad) * (CAM_Z + HALF_DEPTH) * BOUNDS_MARGIN;
-    this.uniforms.uBounds.value.set(halfH * aspect, halfH, HALF_DEPTH);
+    this.uniforms.uBounds.value.set(halfH * this.sceneAspectRatio, halfH, HALF_DEPTH);
     this.uniforms.uPointScale.value = (height * dpr * 0.5) / Math.tan(halfFovRad);
     this.uniforms.uMaxPoint.value = (this.previewMode ? 64 : 110) * dpr;
-    this.bgUniforms.uAspect.value.set(aspect, 1);
   }
 
   dispose(): void {

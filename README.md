@@ -20,6 +20,32 @@ Turn idle secondary monitors into reactive ambient lighting. AmbientFx captures 
 - Effects are self-contained web modules (`web/src/effects/<id>/`) — adding one requires **no engine changes** ([guide](#adding-an-effect)).
 - Ships eleven effects: **Edge Glow** (layout-aware Ambilight), **Plasma Flow**, **Spectrum Bars**, **Particle Field**, **Aurora**, **Nebula**, **Fire**, **Rain**, **Waveform**, **Kaleidoscope**, **Ripple** — each with tunable parameters, screen-reactive or fixed color palettes, and live gallery previews.
 
+### One scene across all your monitors
+
+Every effect renders into a **single scene that spans your whole desktop**, with each monitor acting
+as a window onto it — not a separate copy. An aurora ribbon flows off one screen and arrives on the
+next where and when it should; a bass hit blooms on every display at the same instant; the spectrum
+stretches across the entire desk as one instrument rather than repeating per monitor.
+
+Your monitors' real arrangement is what defines that scene, so sizes, offsets, vertical stacking,
+portrait rotation and mixed resolutions are all respected, and physical gaps between displays simply
+swallow whatever passes behind them. Rearranging or hot-plugging a display reshapes the scene
+automatically — nothing to configure, and there is no per-monitor mode to choose between.
+
+**Worth knowing:**
+
+- **Single-monitor setups are unaffected** — with one display the scene *is* that display, and every
+  effect looks exactly as it did before.
+- **Alignment follows Windows.** AmbientFx uses the display arrangement Windows reports, which treats
+  neighbouring monitors as touching. Bezels are physical, so content crossing a bezel is offset by
+  roughly the bezel's own width; there is no bezel-compensation setting yet.
+- **Effects composed around a point or an edge** now use the whole desk: Kaleidoscope centres its
+  mandala on the middle of your desktop (if that point falls in the gap between two monitors, each
+  shows partial petals — that is the intended "one scene" reading), and Fire burns along the bottom
+  of the desktop rather than the bottom of each screen.
+- **On a vertically stacked desk**, effects with a vertical composition (Spectrum Bars, Waveform)
+  scale across the full height, so each screen shows its slice.
+
 ## Requirements
 
 - Windows 10 1903+ / Windows 11, x64, 2+ monitors

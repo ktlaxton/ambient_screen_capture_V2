@@ -2,6 +2,9 @@
 // fbm (q/r warp), mapped through a 256x1 palette LUT built from the screen's
 // edge colors. GLSL1-style source — three injects precision + built-in
 // attributes/uniforms; OCTAVES comes from material.defines (5 full, 3 preview).
+//
+// Epic 11: the fragment shader is prefixed with SCENE_SPACE_CHUNK by index.ts, which supplies
+// uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/scenePixelFromLocal().
 
 export const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
@@ -14,7 +17,7 @@ void main() {
 
 export const FRAGMENT_SHADER = /* glsl */ `
 uniform vec2 uResolution;
-uniform float uTime;        // wall-clock seconds — keeps breathing/dither alive even if frames stop
+uniform float uTime;        // shared scene seconds — identical in every window (Epic 11, FR9)
 uniform float uFlow;        // CPU-accumulated flow time (speed already audio/intensity modulated)
 uniform float uScale;       // field scale (param, eased)
 uniform float uWarp;        // warp amplitude (param, eased, bass-boosted)
@@ -56,11 +59,15 @@ float fbm(vec2 p) {
 }
 
 void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  // Epic 11: one plasma field spans the whole desktop. Sampling in SCENE uv (and using the
+  // SCENE aspect, not this monitor's) is what makes the clouds continue across a bezel instead
+  // of every monitor showing its own copy.
+  vec2 sUv = sceneUvFromLocal(vUv);
+  float aspect = sceneAspectRatio();
 
-  // Slow breathing of the field scale (self-animates from wall clock).
+  // Slow breathing of the field scale (self-animates from the shared scene clock).
   float breathe = 1.0 + 0.045 * sin(uTime * 0.11) + 0.02 * sin(uTime * 0.047 + 1.7);
-  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * uScale * breathe;
+  vec2 p = (sUv - 0.5) * vec2(aspect, 1.0) * uScale * breathe;
 
   float t = uFlow;
   // Very slow base advection.
@@ -94,8 +101,9 @@ void main() {
 
   col *= uBrightness;
 
-  // Temporal hash dither (~1 LSB) to break banding in dark gradients.
-  float dn = hash12(gl_FragCoord.xy + fract(uTime) * 31.7) - 0.5;
+  // Temporal hash dither (~1 LSB) to break banding in dark gradients. Keyed on the DESKTOP
+  // pixel so the dither pattern is continuous across a seam too, not restarted per window.
+  float dn = hash12(scenePixelFromLocal(vUv) + fract(uTime) * 31.7) - 0.5;
   col += dn * (1.0 / 255.0);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);

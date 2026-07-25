@@ -20,7 +20,18 @@ import {
 } from '../shared/screenLut';
 import { readPaletteId } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf, type SceneUniforms } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Fall-phase surge per unit of eased gust (scene-time seconds). Bass used to *multiply* the rate of
+ * an integrated clock; the analytic form adds a bounded forward offset instead, so a beat still
+ * lurches the streaks downward (~0.15 of a wrap at full gust) and then relaxes, without the phase
+ * depending on the history of frames and audio this particular window happened to see.
+ */
+const FALL_SURGE = 0.12;
 
 const DEFAULTS = {
   density: 0.55,
@@ -31,6 +42,18 @@ const DEFAULTS = {
   palette: 'cool',
 } as const;
 
+interface RainUniforms extends SceneUniforms {
+  uResolution: { value: THREE.Vector2 };
+  uTime: { value: number };
+  uFall: { value: number };
+  uDensity: { value: number };
+  uLength: { value: number };
+  uGust: { value: number };
+  uBrightness: { value: number };
+  uPalette: { value: THREE.DataTexture };
+  [uniform: string]: THREE.IUniform;
+}
+
 class RainInstance implements EffectInstance {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -39,6 +62,7 @@ class RainInstance implements EffectInstance {
   private readonly material: THREE.ShaderMaterial;
   private readonly palette: THREE.DataTexture;
   private readonly lutData: Uint8Array;
+  private readonly uniforms: RainUniforms;
   private readonly dprCap: number;
   private readonly mirror: boolean;
 
@@ -63,13 +87,17 @@ class RainInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private fallTime = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): one palette for the whole scene. The old per-window mirror flipped the
+    // gradient for monitors left of the source, which in a unified scene would tint the same
+    // desktop column two different colors on either side of a bezel — a color seam.
+    this.mirror = false;
 
     seedStops(this.stopsCur);
     this.stopsTarget.set(this.stopsCur);
@@ -86,19 +114,24 @@ class RainInstance implements EffectInstance {
       depth: false,
     });
 
+    this.uniforms = {
+      uResolution: { value: new THREE.Vector2(1, 1) },
+      uTime: { value: 0 },
+      uFall: { value: 0 },
+      uDensity: { value: this.densityCur },
+      uLength: { value: this.lengthCur },
+      uGust: { value: 0 },
+      uBrightness: { value: this.brightnessCur },
+      uPalette: { value: this.palette },
+      // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+      // lifetime: the host recreates the effect when the scene changes.
+      ...createSceneUniforms(sceneViewOf(ctx)),
+    };
+
     this.material = new THREE.ShaderMaterial({
-      uniforms: {
-        uResolution: { value: new THREE.Vector2(1, 1) },
-        uTime: { value: 0 },
-        uFall: { value: 0 },
-        uDensity: { value: this.densityCur },
-        uLength: { value: this.lengthCur },
-        uGust: { value: 0 },
-        uBrightness: { value: this.brightnessCur },
-        uPalette: { value: this.palette },
-      },
+      uniforms: this.uniforms,
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: { LAYERS: ctx.preview ? 1 : 2 },
       depthTest: false,
       depthWrite: false,
@@ -126,8 +159,12 @@ class RainInstance implements EffectInstance {
     this.bassTarget = clamp(bandAvg(bands, 0, 0.3) * (0.5 + 0.5 * frame.audio.intensity), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     this.bassCur += (this.bassTarget - this.bassCur) *
       easeFactor(dt, this.bassTarget > this.bassCur ? 0.07 : 0.4);
@@ -153,12 +190,25 @@ class RainInstance implements EffectInstance {
     }
 
     const gust = clamp(this.bassCur * this.audioDrive * this.intensityCur, 0, 1);
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    this.fallTime += dt * (0.25 + 1.1 * this.fallSpeed) * motion * (1 + 0.8 * gust);
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
 
-    const u = this.material.uniforms;
-    u.uTime.value = timeMs / 1000;
-    u.uFall.value = this.fallTime;
+    // Fall phase is ANALYTIC, not integrated (architecture D1 / audit R1). It used to be
+    // `fallTime += dt * speed * motion * (1 + 0.8 * gust)`, whose value depended on the whole
+    // history of frames and audio this window happened to see — two monitors drifted apart
+    // permanently and a reloaded window restarted from zero, which for rain means the streaks
+    // simply do not line up across a bezel. Now it is a pure function of shared scene time plus a
+    // BOUNDED gust surge, so every window computes the same phase and a reload rejoins exactly.
+    const baseFall = sceneSeconds * (0.25 + 1.1 * this.fallSpeed) * motionRate;
+    const surge = FALL_SURGE * gust;
+
+    const u = this.uniforms;
+    u.uTime.value = sceneSeconds;
+    u.uFall.value = baseFall + surge;
     u.uDensity.value = this.densityCur * (0.4 + 0.6 * this.intensityCur);
     u.uLength.value = this.lengthCur;
     u.uGust.value = gust;
@@ -199,7 +249,7 @@ class RainInstance implements EffectInstance {
     );
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
-    (this.material.uniforms.uResolution.value as THREE.Vector2).set(width * dpr, height * dpr);
+    this.uniforms.uResolution.value.set(width * dpr, height * dpr);
   }
 
   dispose(): void {

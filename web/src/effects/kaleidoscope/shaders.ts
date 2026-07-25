@@ -1,7 +1,12 @@
 // GLSL for Kaleidoscope: N-fold polar mirror of a domain-warped fbm pattern
 // mapped through the palette LUT. The fold count is a float uniform (snapped
-// CPU-side); spin/zoom accumulate on the CPU so audio can modulate speed.
+// CPU-side); spin/zoom are computed analytically CPU-side from shared scene time.
 // GLSL1-style source; OCTAVES from material.defines (4 full, 3 preview).
+//
+// Epic 11: the fragment shader is prefixed with SCENE_SPACE_CHUNK by index.ts, which supplies
+// uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/scenePixelFromLocal().
+// FR7: there is exactly ONE mandala for the whole desk — its hub sits at the desktop bounding
+// box center and its radius is fitted to that box, so each monitor is a window onto part of it.
 
 export const VERTEX_SHADER = /* glsl */ `
 varying vec2 vUv;
@@ -14,9 +19,9 @@ void main() {
 
 export const FRAGMENT_SHADER = /* glsl */ `
 uniform vec2 uResolution;
-uniform float uTime;        // wall-clock seconds (dither)
-uniform float uSpin;        // CPU-accumulated rotation (audio/intensity modulated)
-uniform float uFlow;        // CPU-accumulated pattern flow time
+uniform float uTime;        // shared scene seconds — identical in every window (Epic 11, FR9)
+uniform float uSpin;        // analytic rotation, wrapped to 0..2pi (Epic 11, R1)
+uniform float uFlow;        // analytic pattern flow phase (Epic 11, R1)
 uniform float uSegments;    // fold count (3..12, snapped on the CPU)
 uniform float uZoom;        // zoom factor (eased; bass pumps it)
 uniform float uPulse;       // bass pulse 0..1 — brightens the mandala core
@@ -24,6 +29,13 @@ uniform float uBrightness;  // global brightness, multiplies FINAL color
 uniform sampler2D uPalette; // 256x1 gradient (screen colors or fixed palette)
 
 varying vec2 vUv;
+
+// Half-diagonal of a 16:9 box in the aspect-corrected units below: length(vec2(16/9, 1)) * 0.5.
+// The mandala's rings/vignette were authored against a 16:9 monitor, where the corners land at
+// this radius. Dividing by the SCENE's half-diagonal and re-multiplying by this reference fits
+// the mandala to the desktop box for any shape (FR7) while leaving a 16:9 scene — the identity
+// single-monitor case, FR4 — bit-for-bit as it was before Epic 11.
+const float FIT_REF_DIAG = 1.01986443; // length(vec2(16.0/9.0, 1.0)) * 0.5
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -55,8 +67,15 @@ float fbm(vec2 p) {
 }
 
 void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
-  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+  // Epic 11 (FR7): ONE mandala for the whole desk. The polar origin is the center of the
+  // desktop bounding box (scene uv 0.5,0.5) and the radius is scaled to that box, so a monitor
+  // holding the center shows the hub and a monitor off to one side shows the petals that happen
+  // to fall on it. Using the SCENE aspect (not this canvas') keeps petals round across the desk.
+  vec2 sUv = sceneUvFromLocal(vUv);
+  float aspect = sceneAspectRatio();
+  vec2 halfBox = vec2(aspect, 1.0) * 0.5; // 'half' is a reserved word in GLSL ES
+  float fit = FIT_REF_DIAG / max(length(halfBox), 1e-4);
+  vec2 p = (sUv - 0.5) * vec2(aspect, 1.0) * fit;
 
   // Polar fold: mirror the angle into one segment wedge -> N-fold symmetry.
   float r = length(p);
@@ -93,7 +112,9 @@ void main() {
 
   col *= uBrightness;
 
-  float dn = hash12(gl_FragCoord.xy + fract(uTime) * 31.7) - 0.5;
+  // Keyed on the DESKTOP pixel so the dither pattern continues across a bezel instead of
+  // restarting per window (Epic 11).
+  float dn = hash12(scenePixelFromLocal(vUv) + fract(uTime) * 31.7) - 0.5;
   col += dn * (1.0 / 255.0);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);

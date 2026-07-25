@@ -21,7 +21,18 @@ import {
 } from '../shared/screenLut';
 import { readPaletteId } from '../shared/palettes';
 import { bandAvg, clamp, easeFactor, readBoolean, readNumber } from '../shared/params';
+import { createSceneUniforms, sceneViewOf } from '../shared/sceneSpace';
+import { SCENE_SPACE_CHUNK } from '../shared/sceneSpace.glsl';
+import { sceneDelta } from '../shared/sceneTime';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+
+/**
+ * Drift-phase surge per unit of eased bass (scene-time seconds). Bass used to *accelerate* an
+ * integrated clock; the analytic form adds a bounded forward offset instead, so a beat still
+ * pushes the clouds along and then relaxes, without the phase depending on history. Sized from
+ * the old boost (up to +50% of a 0.05+1.2*speed base) so the swell reads the same.
+ */
+const DRIFT_SURGE = 0.4;
 
 const DEFAULTS = {
   scale: 1.6,
@@ -66,13 +77,17 @@ class NebulaInstance implements EffectInstance {
   private brightnessTarget = 1;
   private brightnessCur = 1;
 
-  private driftTime = 0;
+  /** Previous frame's scene seconds — drives shared-clock easing (see sceneTime.ts). */
+  private lastSceneSeconds: number | null = null;
   private cssWidth: number;
   private cssHeight: number;
 
   constructor(ctx: EffectContext) {
     this.dprCap = ctx.preview ? 1 : 1.5;
-    this.mirror = ctx.windowConfig?.relation === 'left';
+    // Epic 11 (FR8): one palette for the whole scene. The old per-window mirror flipped the
+    // gradient for monitors left of the source, which in a unified scene would render the same
+    // field value as two different colors on either side of a bezel — a color seam.
+    this.mirror = false;
 
     seedStops(this.stopsCur);
     this.stopsTarget.set(this.stopsCur);
@@ -99,9 +114,12 @@ class NebulaInstance implements EffectInstance {
         uShimmer: { value: 0 },
         uBrightness: { value: this.brightnessCur },
         uPalette: { value: this.palette },
+        // Where this window sits in the desktop-wide scene (Epic 11). Fixed for the instance's
+        // lifetime: the host recreates the effect when the scene changes.
+        ...createSceneUniforms(sceneViewOf(ctx)),
       },
       vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
+      fragmentShader: SCENE_SPACE_CHUNK + FRAGMENT_SHADER,
       defines: { OCTAVES: ctx.preview ? 3 : 5 },
       depthTest: false,
       depthWrite: false,
@@ -131,8 +149,12 @@ class NebulaInstance implements EffectInstance {
     this.trebleTarget = clamp(bandAvg(bands, 0.75, 1), 0, 1);
   }
 
-  render(timeMs: number, dtMs: number): void {
-    const dt = clamp(dtMs, 0, 100) / 1000;
+  render(timeMs: number, _dtMs: number): void {
+    // Epic 11: everything eases on SHARED scene time, not this window's local dt, so two monitors
+    // walk identical trajectories and anything derived from an eased value matches at the bezel.
+    const sceneSeconds = timeMs / 1000;
+    const dt = sceneDelta(this.lastSceneSeconds, sceneSeconds);
+    this.lastSceneSeconds = sceneSeconds;
 
     this.bassCur += (this.bassTarget - this.bassCur) *
       easeFactor(dt, this.bassTarget > this.bassCur ? 0.08 : 0.35);
@@ -159,14 +181,23 @@ class NebulaInstance implements EffectInstance {
       this.lutDirty = false;
     }
 
-    // Bass swells the drift up to +50%, scaled by global intensity.
-    const motion = 0.15 + 0.85 * this.intensityCur;
-    const boost = 1 + 0.5 * this.bassCur * this.audioDrive * this.intensityCur;
-    this.driftTime += dt * (0.05 + 1.2 * this.driftSpeed) * motion * boost;
+    // Drift phase is ANALYTIC, not integrated (architecture D1 / audit R1). It used to be
+    // `driftTime += dt * speed * boost`, whose value depended on the whole history of frames and
+    // audio this particular window happened to see — two monitors drifted apart permanently and a
+    // reloaded window restarted from zero. Now it is a pure function of shared scene time plus a
+    // BOUNDED bass surge, so every window computes the same phase and a reload rejoins exactly.
+    // Rate factors use the CONFIG TARGETS, never the eased values. An analytic phase multiplies
+    // ABSOLUTE scene time by its rate, so any change in the rate sweeps the phase by
+    // (delta-rate x sceneSeconds) — minutes into a session an eased factor settling by 0.1 would
+    // fling the field forward by tens of phase units. Targets come from the shared config, so they
+    // are identical in every window and a reloaded window computes the same phase immediately.
+    const motionRate = 0.15 + 0.85 * this.intensityTarget;
+    const baseDrift = sceneSeconds * (0.05 + 1.2 * this.driftSpeed) * motionRate;
+    const surge = DRIFT_SURGE * this.bassCur * this.audioDrive * this.intensityCur;
 
     const u = this.material.uniforms;
-    u.uTime.value = timeMs / 1000;
-    u.uDrift.value = this.driftTime;
+    u.uTime.value = sceneSeconds;
+    u.uDrift.value = baseDrift + surge;
     u.uScale.value = this.scaleCur;
     u.uStars.value = this.starsCur;
     u.uShimmer.value = clamp(this.trebleCur * 1.6 * this.audioDrive * this.intensityCur, 0, 1);

@@ -3,6 +3,13 @@
 // are zero per-frame attribute uploads. Colors come from the 4-row edge
 // DataTexture sampled by the particle's wrapped position; audio arrives as a
 // 16-slot uniform float array sampled by each particle's band affinity.
+//
+// Epic 11: POINTS_VERTEX and BG_FRAGMENT are prefixed with SCENE_SPACE_CHUNK by index.ts, which
+// supplies uSceneBounds/uSceneViewport and sceneUvFromLocal()/sceneAspectRatio()/
+// scenePixelFromLocal(). The wrap box (uBounds) now spans the WHOLE desktop, the camera uses the
+// scene aspect, and the vertex shader remaps scene clip space into this window's clip space — so
+// there is one desktop-wide population and a mote at a bezel is drawn identically by both
+// neighbouring windows instead of each window owning a private copy of the field.
 
 const HASH_12 = /* glsl */ `
 float hash12(vec2 p) {
@@ -20,8 +27,7 @@ uniform float uFlowTime;   // integrated swirl time (CPU-eased, bass/intensity s
 uniform float uDriftTime;  // integrated base-drift time
 uniform float uFlowAmp;    // swirl displacement amplitude (world units)
 uniform float uKick;       // eased onset energy 0..1 -> outward radial push
-uniform vec3 uBounds;      // wrap half-extents (x, y) and half-depth (z)
-uniform vec2 uFlip;        // 1 = mirror that axis (monitor adjacency, FR7)
+uniform vec3 uBounds;      // SCENE-wide wrap half-extents (x, y) and half-depth (z)
 uniform float uPointScale; // px = worldSize * uPointScale / viewDistance
 uniform float uSizeBase;   // world-space base sprite size
 uniform float uMaxPoint;   // gl_PointSize clamp (px)
@@ -38,6 +44,16 @@ float bandValue(float aff) {
   float f = clamp(aff, 0.0, 1.0) * 15.0;
   int i = int(f);
   return mix(uBands[i], uBands[min(i + 1, 15)], fract(f));
+}
+
+// This window's slice of the scene, in scene UV (Y up): (uMin, vMin, uMax, vMax).
+// GLSL twin of viewportUvExtent() in sceneSpace.ts — the scene uniforms are desktop pixels with
+// Y DOWN, scene UV is Y UP, hence the flip on the v components.
+vec4 sceneViewportUv() {
+  vec2 inv = 1.0 / max(uSceneBounds.zw, vec2(1.0));
+  vec2 nMin = (uSceneViewport.xy - uSceneBounds.xy) * inv;
+  vec2 nMax = (uSceneViewport.xy + uSceneViewport.zw - uSceneBounds.xy) * inv;
+  return vec4(nMin.x, 1.0 - nMax.y, nMax.x, 1.0 - nMin.y);
 }
 
 // Cheap hue rotation around the grey axis (small angles only).
@@ -74,8 +90,10 @@ void main() {
   p.y = mod(p.y + uBounds.y, 2.0 * uBounds.y) - uBounds.y;
 
   // --- color: sample screen edges by normalized position, blend to dominant ---
+  // uBounds is the whole desktop, so n is the mote's position in the SCENE: the edge palette is
+  // laid out once across the desk. No per-window mirror any more (FR8) — flipping n per monitor
+  // would paint the same mote two different colors on either side of a bezel.
   vec2 n = clamp(p.xy / (2.0 * uBounds.xy) + 0.5, 0.0, 1.0);
-  n = mix(n, 1.0 - n, uFlip);
   vec3 cTop    = texture2D(uEdges, vec2(n.x, 0.125)).rgb;
   vec3 cBottom = texture2D(uEdges, vec2(n.x, 0.375)).rgb;
   vec3 cLeft   = texture2D(uEdges, vec2(1.0 - n.y, 0.625)).rgb;
@@ -98,8 +116,27 @@ void main() {
   float pulse = 1.0 + uPulse * band * 1.5; // up to +150%
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float dist = max(0.4, -mv.z);
-  gl_PointSize = clamp(uSizeBase * aProps.x * pulse * uPointScale / dist, 0.0, uMaxPoint);
-  gl_Position = projectionMatrix * mv;
+
+  // The camera is set up for the WHOLE scene (aspect = scene aspect), so this projection lands in
+  // SCENE clip space — the same value in every window. Remapping that into this window's clip
+  // space is what makes one desktop-wide population look continuous: a mote just outside this
+  // viewport lands outside clip space and is culled for free, while a mote at the bezel gets the
+  // same position, size, color and phase from both neighbours.
+  vec4 clip = projectionMatrix * mv;
+  vec4 vp = sceneViewportUv();
+  vec2 uvMin = vp.xy;
+  vec2 uvSize = max(vp.zw - vp.xy, vec2(1e-6));
+  // w = -mv.z, always well clear of 0 for this camera; guarded anyway so a degenerate frame can
+  // never produce a NaN vertex (one NaN kills the whole draw call).
+  float w = max(clip.w, 1e-4);
+  vec2 sceneUv = (clip.xy / w) * 0.5 + 0.5;
+  vec2 localNdc = ((sceneUv - uvMin) / uvSize) * 2.0 - 1.0;
+  gl_Position = vec4(localNdc * w, clip.z, w);
+
+  // Same remap applied to sprite size: this window magnifies the scene by 1/uvSize, and
+  // uPointScale is in this window's device pixels, so the two combine to a desk-consistent size.
+  float zoom = 1.0 / uvSize.y;
+  gl_PointSize = clamp(uSizeBase * aProps.x * pulse * uPointScale * zoom / dist, 0.0, uMaxPoint);
 
   // Small sprites are dimmer; far sprites fade slightly for depth.
   float sizeDim = mix(0.35, 1.0, smoothstep(0.4, 1.6, aProps.x * pulse));
@@ -138,17 +175,20 @@ void main() {
 export const BG_FRAGMENT = /* glsl */ `
 uniform vec3 uDominant;
 uniform float uBrightness;
-uniform vec2 uAspect; // (aspect, 1)
 varying vec2 vUv;
 ${HASH_12}
 void main() {
-  vec2 pos = (vUv - 0.5) * 2.0 * uAspect;
-  float r = length(pos) / length(uAspect); // 0 center -> 1 corners
+  // Epic 11: ONE vignette centred on the desktop, not one per monitor — so the falloff continues
+  // across a bezel. Scene UV + scene aspect replace the old per-window uv/uAspect pair.
+  vec2 aspect = vec2(sceneAspectRatio(), 1.0);
+  vec2 pos = (sceneUvFromLocal(vUv) - 0.5) * 2.0 * aspect;
+  float r = length(pos) / length(aspect); // 0 center -> 1 corners
   float vig = 1.0 - smoothstep(0.15, 1.05, r);
   vec3 base = vec3(0.020, 0.024, 0.040); // near-black #05060a
   vec3 c = base * (0.55 + 0.45 * vig) + uDominant * (0.05 * vig);
   c *= uBrightness;
-  c += (hash12(gl_FragCoord.xy) - 0.5) * (2.0 / 255.0); // anti-banding dither
+  // Dither keyed on the DESKTOP pixel so the pattern is continuous across a seam too.
+  c += (hash12(scenePixelFromLocal(vUv)) - 0.5) * (2.0 / 255.0);
   gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
 }
 `;
