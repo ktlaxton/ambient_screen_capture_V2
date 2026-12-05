@@ -1,3 +1,12 @@
+---
+ticket: 3
+status: done
+type: feature
+route: full
+risk: low
+v6_key: "11-3-shared-clock-hash-boundary-harness"
+---
+
 # Story 11.3: Shared Clock, Hash & Boundary-Agreement Harness
 
 Status: done
@@ -120,3 +129,29 @@ Verdict CHANGES-REQUESTED with one HIGH. The reviewer independently confirmed th
 - `web/src/effects/shared/sceneBoundary.ts` + `sceneBoundary.test.ts` (16 tests)
 
 **Counts:** Vitest 304 → **352** (+48) · xUnit **573** (unchanged) · goldens 10/10 identical
+
+## Criteria from epics.md
+
+As a developer,
+I want engine-authoritative time and order-independent randomness available to every window,
+So that replicated simulations agree by construction. *(FR9–FR11; AR2, AR3, AR6)*
+
+**Acceptance Criteria:**
+
+**Given** `sceneClock.ts`
+**When** `frame` payloads arrive
+**Then** `sceneTime` = seconds since `sceneEpoch`, extrapolated between payloads (`lastT + elapsed`) and re-converging on each payload
+**And** unit tests cover extrapolation, payload gaps (sleep/pause), and epoch rebase.
+
+**Given** `sceneHash.ts` and its GLSL twin
+**Then** `hash(seed, elementId, timeKey)` produces identical results in both implementations across a committed fixture table (parity test), distributed in [0,1).
+
+**Given** the runtime
+**Then** it injects `uSceneTime`/`uSceneSeed` and exposes scene time to effect `update()`
+**And** effect-visible `THREE.Clock` paths are removed from the runtime surface.
+
+**Given** `sceneBoundary.test.ts`
+**Then** a reusable harness evaluates an effect's uniform/state computation for two adjacent synthetic viewports at equal `sceneTime` and asserts shared-edge agreement — proven on a reference stub, ready for per-effect use.
+
+**Given** the suites
+**Then** all green; rendered output still unchanged (no effect migrated yet).

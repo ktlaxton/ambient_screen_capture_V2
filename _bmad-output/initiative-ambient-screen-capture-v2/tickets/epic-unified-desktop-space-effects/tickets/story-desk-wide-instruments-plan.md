@@ -1,3 +1,12 @@
+---
+ticket: 6
+status: in-review
+type: feature
+route: full
+risk: low
+v6_key: "11-6-desk-wide-instruments"
+---
+
 # Story 11.6: Desk-Wide Instruments (Spectrum Bars, Waveform, Kaleidoscope)
 
 Status: review — **owner visual verification outstanding** (AC1–AC4)
@@ -93,3 +102,26 @@ claude-fable-5 (parallel subagents; integrated and verified in the main thread)
 
 **Modified:** `web/src/effects/audio-bars/{index.ts,shaders.ts}`, `web/src/effects/waveform/{index.ts,shaders.ts}`, `web/src/effects/kaleidoscope/{index.ts,shaders.ts}`
 **Added:** `audio-bars/audio-bars.scene.test.ts`, `waveform/waveform.scene.test.ts` (26 combined), `kaleidoscope/kaleidoscope.scene.test.ts` (20)
+
+## Criteria from epics.md
+
+As a multi-monitor user,
+I want the spectrum, waveform, and kaleidoscope composed across my entire desk — one giant instrument, one mandala centered on the whole layout,
+So that even screen-composed effects read as one scene. *(FR6, FR7)*
+
+**Acceptance Criteria:**
+
+**Given** Spectrum Bars
+**Then** the frequency axis spans the scene's full width anchored to its bottom edge; each monitor renders its horizontal slice; verified on `3-wide` and `mixed-dpi` scenarios and by boundary test.
+
+**Given** Waveform
+**Then** the time axis spans the scene width with each monitor showing its slice, same verification.
+
+**Given** Kaleidoscope
+**Then** the mandala centers on the scene bounds center and scales to the box — including when the center falls in a gap (partial petals per display, PRD A4) — verified on `gapped` and `L-shape` scenarios.
+
+**Given** vertical-stack scenarios
+**Then** Bars/Waveform bounding-box behavior is owner-reviewed in the simulator (resolves PRD A3/OQ2 visually); outcome recorded in the story.
+
+**Given** single-monitor and fps checks
+**Then** baseline-identical output and no fps regression; boundary tests pass for all three.

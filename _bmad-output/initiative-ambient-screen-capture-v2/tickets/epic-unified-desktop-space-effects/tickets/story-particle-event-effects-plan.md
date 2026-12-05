@@ -1,3 +1,12 @@
+---
+ticket: 5
+status: in-review
+type: feature
+route: full
+risk: low
+v6_key: "11-5-particle-event-effects"
+---
+
 # Story 11.5: Particle & Event Effects Span the Desk (Particles, Fire, Ripple)
 
 Status: review — **owner visual verification outstanding** (AC1–AC3, AC5)
@@ -94,3 +103,28 @@ claude-fable-5 (parallel subagents per effect, integrated and verified in the ma
 
 **Modified:** `web/src/effects/particles/{index.ts,shaders.ts}`, `web/src/effects/fire/{index.ts,shaders.ts}`, `web/src/effects/ripple/{index.ts,shaders.ts}`
 **Added:** `particles/population.ts`, `particles/particles.scene.test.ts` (23), `fire/fire.scene.test.ts` (10), `ripple/ripple.scene.test.ts` (15)
+
+## Criteria from epics.md
+
+As a multi-monitor user,
+I want one particle population drifting across all my screens, one fire bed along the desk's bottom, and beat-ripples expanding across displays,
+So that discrete elements read as shared objects, not per-monitor copies. *(FR5 subset; FR11)*
+
+**Acceptance Criteria:**
+
+**Given** the particle field
+**Then** one desk-wide population exists in scene space with stable element IDs; a particle near a boundary is rendered consistently by both adjacent viewports (boundary test + simulator verification)
+**And** per-window work remains bounded by viewport + margin (NFR1).
+
+**Given** fire
+**Then** one flame bed spans the scene's bottom edge with embers seeded via `sceneHash`; continuity verified across a horizontal boundary.
+
+**Given** ripple
+**Then** beat-triggered rings derive spawn time/position deterministically from the shared audio payload + `sceneHash`
+**And** a ring spawned on one monitor expands correctly onto its neighbors.
+
+**Given** audit findings for these effects
+**Then** accumulators/banned APIs are refactored per the determinism rule; boundary tests pass for all three.
+
+**Given** single-monitor and fps checks
+**Then** baseline-identical output and no fps regression, as in 11.4.

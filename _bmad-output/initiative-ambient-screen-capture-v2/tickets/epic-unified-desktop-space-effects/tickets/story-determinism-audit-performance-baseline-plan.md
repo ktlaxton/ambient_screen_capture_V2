@@ -1,5 +1,11 @@
 ---
-baseline_commit: fa1a58614b3323a9cca78ad2bbafd7d3d59c0d69
+ticket: 1
+status: done
+type: chore
+route: full
+risk: low
+baseline_revision: fa1a58614b3323a9cca78ad2bbafd7d3d59c0d69
+v6_key: "11-1-determinism-audit-performance-baseline"
 ---
 
 # Story 11.1: Determinism Audit & Performance Baseline
@@ -128,3 +134,28 @@ claude-fable-5 (subagent)
 ### Change Log
 
 - 2026-07-24: Story 11.1 executed (audit-only, zero production diffs). Determinism audit report + R1–R6 refactor plans written; 10 golden frames + fixtures + README committed to working tree; fps baseline methodology documented (numeric capture owner-pending); xUnit 548 green, Vitest 281 green. Status → review.
+
+## Criteria from epics.md
+
+As a developer,
+I want a verified audit of all 10 effects' state models and a recorded performance baseline,
+So that migration work starts from facts — not assumptions — and the epic's counter-metrics are measurable.
+
+**Acceptance Criteria:**
+
+**Given** the 10 non-Edge-Glow effect modules
+**When** the audit completes
+**Then** a written report classifies each effect as analytic, bounded-window, or accumulator (with file:line evidence for any accumulator, `Math.random`, `THREE.Clock`, `Date.now`, or `performance.now` usage)
+**And** names the refactor approach for each violation.
+
+**Given** each effect running on the current build
+**When** baselines are captured
+**Then** per-effect fps (via the existing FPS instrumentation) is recorded for 1080p and 4K single-monitor cases in the report (resolves PRD A1).
+
+**Given** the simulator headless hook
+**When** pre-change golden frames are captured for the deterministic geometry layer (single-monitor, fixed frame index, each effect's scenario)
+**Then** they are committed as the FR4/Goal 3 regression reference.
+
+**Given** the audit report
+**Then** it is saved under `docs/` (dev-facing)
+**And** no production code changes ship in this story.

@@ -1,0 +1,88 @@
+# Epic 11 stories, in build order. Migrated from BMAD v6 epics.md (2026-12-05).
+# Status lives in each story-<slug>-plan.md beside this file. `after` follows the dependency
+# chain epics.md states: foundation (1 -> 2 -> 3) before the effect migrations (4-6), then 7.
+next_id = 8
+
+[[entry]]
+id = 1
+type = "story"
+title = "Determinism Audit & Performance Baseline"
+description = "A verified audit classifies all 10 effects' state models, a performance baseline is recorded, and pre-change golden frames are committed, so migration starts from facts."
+verify = "docs/epic11-determinism-audit.md classifies each effect with file:line evidence and refactor approach; fps baselines recorded; golden frames committed; no production code changed."
+covers = ["R4", "R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "11-1-determinism-audit-performance-baseline"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Scene Payload & Scene-Space Foundation"
+description = "Every effect window receives its position within the desktop-space scene and consumes it through shared helpers, so later migrations use one verified coordinate model."
+verify = "WindowConfigPayload carries the scene block mirrored C#/TS; topology change regenerates seed and epoch but a source switch does not; sceneSpace helpers and identity fallback covered by tests; goldens still match."
+covers = ["R1", "R2", "R3", "R4", "R12", "R13"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "11-2-scene-payload-scene-space-foundation"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Shared Clock, Hash & Boundary-Agreement Harness"
+description = "Engine-authoritative scene time and order-independent randomness are available to every window, so replicated simulations agree by construction."
+verify = "sceneClock extrapolation, sceneHash TS/GLSL parity, runtime uSceneTime/uSceneSeed injection, and the boundary-agreement harness are covered by tests; rendered output unchanged."
+covers = ["R9", "R10", "R11"]
+after = [2]
+hitl = false
+risk = "low"
+v6_key = "11-3-shared-clock-hash-boundary-harness"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Continuous Field Effects Span the Desk (Plasma, Aurora, Nebula, Rain)"
+description = "Plasma clouds, aurora ribbons, nebula filaments, and rain flow across the whole desk as one scene, so adjacent monitors show one continuous phenomenon."
+verify = "Each of the four effects passes its boundary-agreement test, matches single-monitor baseline, keeps the single-source palette, holds its fps baseline, and is owner-verified continuous in the simulator composite."
+covers = ["R2", "R3", "R5", "R8"]
+after = [3]
+hitl = true
+risk = "low"
+v6_key = "11-4-continuous-field-effects"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Particle & Event Effects Span the Desk (Particles, Fire, Ripple)"
+description = "One particle population drifts across all screens, one fire bed spans the desk's bottom, and beat-ripples expand across displays, so discrete elements read as shared objects."
+verify = "Boundary tests pass for all three; particles stay consistent across adjacent viewports within viewport + margin; fire and ripple continuity owner-verified in the simulator; single-monitor and fps checks as in story 4."
+covers = ["R5", "R11"]
+after = [3]
+hitl = true
+risk = "low"
+v6_key = "11-5-particle-event-effects"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Desk-Wide Instruments (Spectrum Bars, Waveform, Kaleidoscope)"
+description = "The spectrum, waveform, and kaleidoscope are composed across the entire desk, one instrument and one mandala centered on the whole layout."
+verify = "Bars and Waveform span the scene width (3-wide, mixed-dpi); Kaleidoscope centers on the scene bounds (gapped, L-shape); vertical-stack behavior owner-reviewed and recorded; boundary, single-monitor, and fps checks pass."
+covers = ["R6", "R7"]
+after = [3]
+hitl = true
+risk = "low"
+v6_key = "11-6-desk-wide-instruments"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Epic Validation, Enforcement & Documentation"
+description = "The unified scene is proven across every supported layout, guarded against regressions, and documented, so the feature ships with confidence."
+verify = "Owner sweep of 8 scenarios x 10 effects passes; banned-API test active over web/src/effects/; headless hook byte-stable for 3-wide and gapped; reloaded window rejoins in sync; SIMULATOR.md and user guide updated; Release scan shows no packaging/licensing deltas."
+covers = ["R14", "R15", "R16"]
+after = [4, 5, 6]
+hitl = true
+risk = "low"
+v6_key = "11-7-epic-validation-enforcement-docs"

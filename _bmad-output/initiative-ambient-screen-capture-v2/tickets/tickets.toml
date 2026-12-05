@@ -1,0 +1,11 @@
+# Initiative breakdown, in build order. Migrated from BMAD v6 epics.md (2026-12-05).
+# Epic numbering continues the project sequence after Epics 1-10, which predate BMAD tracking
+# and are archived in docs/archive/.
+next_id = 12
+
+[[epic]]
+id = 11
+slug = "epic-unified-desktop-space-effects"
+title = "One Scene Across All Monitors — Unified Desktop-Space Effects"
+description = "A user with any multi-monitor arrangement sees every AmbientFx effect as one continuous light scene wrapping the whole desk; single-monitor users see zero change."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16"]

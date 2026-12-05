@@ -1,3 +1,12 @@
+---
+ticket: 7
+status: in-review
+type: feature
+route: full
+risk: low
+v6_key: "11-7-epic-validation-enforcement-docs"
+---
+
 # Story 11.7: Epic Validation, Enforcement & Documentation
 
 Status: review — **owner verification sweep outstanding** (AC1, AC4 live case)
@@ -113,3 +122,29 @@ claude-fable-5 (main thread)
 
 **Added:** `web/src/effects/shared/sceneDiscipline.test.ts` (147 assertions)
 **Modified:** `README.md`, `docs/SIMULATOR.md`
+
+## Criteria from epics.md
+
+As a product owner,
+I want the unified scene proven across every supported layout, guarded against future regressions, and documented,
+So that the feature ships with confidence. *(FR14–FR16; AR6 enforcement)*
+
+**Acceptance Criteria:**
+
+**Given** all 8 curated scenarios × all 10 effects
+**When** the owner sweeps them in the simulator
+**Then** seam continuity and sync are verified (bass-hit simultaneity, no phase drift), with any visual issues fixed or logged as decisions.
+
+**Given** the banned-API lint/grep test
+**Then** it is active over `web/src/effects/`
+**And** the full suite fails on reintroduction of `Math.random`/`THREE.Clock`/`Date.now`/`performance.now` in effect modules.
+
+**Given** the headless render hook
+**Then** it captures unified-scene geometry deterministically for at least the `3-wide` and `gapped` scenarios (FR15), byte-stable across runs.
+
+**Given** an effect window kill/reload during a running session (dev test)
+**Then** the reloaded window rejoins in sync from the next config/frame pair while others continue unaffected (NFR5).
+
+**Given** `docs/SIMULATOR.md` and the user guide
+**Then** both gain a unified-rendering section with known caveats (FR16)
+**And** a Release-build scan confirms zero packaging/licensing deltas (NFR3).

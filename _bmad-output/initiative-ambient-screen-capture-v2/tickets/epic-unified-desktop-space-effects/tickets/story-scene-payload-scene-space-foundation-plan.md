@@ -1,3 +1,12 @@
+---
+ticket: 2
+status: done
+type: feature
+route: full
+risk: low
+v6_key: "11-2-scene-payload-scene-space-foundation"
+---
+
 # Story 11.2: Scene Payload & Scene-Space Foundation
 
 Status: review
@@ -148,3 +157,30 @@ A second independent verifier returned STILL-BROKEN. It was right on all three c
 - `web/tsconfig.tsbuildinfo` (tracked; rewritten by `tsc -b`)
 
 **Final counts:** xUnit 548 → **573** (+25) · Vitest 281 → **304** (+23) · goldens 10/10 identical
+
+## Criteria from epics.md
+
+As a developer,
+I want every effect window to receive its position within the desktop-space scene and consume it through shared helpers,
+So that all later migrations use one verified coordinate model. *(FR1–FR4, FR12–FR13; AR4, AR5, AR9)*
+
+**Acceptance Criteria:**
+
+**Given** the engine composes a `WindowConfigPayload`
+**When** it is pushed
+**Then** it carries an optional `scene` block `{bounds, viewport, seed, epoch}` in OS logical coordinates, defined in `EngineMessages.cs` and mirrored in `bridge.ts` in the same commit
+**And** xUnit covers bounds computation across the curated topologies (negative coords, gaps, portrait, mixed-DPI).
+
+**Given** a topology change fires the existing `MonitorsChanged` re-sync
+**Then** every window receives a recomputed scene block with a regenerated seed and rebased epoch — no new trigger, no app restart (FR12–13).
+**And** switching the source monitor (no topology change) does NOT regenerate the seed or rebase the epoch — scene state survives a source switch, verified by test (FR12's non-reset rule).
+
+**Given** `web/src/effects/shared/sceneSpace.ts` + `sceneSpace.glsl.ts`
+**Then** they are the only home of scene↔local transforms and the Y-flip; the runtime injects `uSceneBounds`/`uSceneViewport` uniforms
+**And** Vitest covers the transform math including gap and negative-origin cases.
+
+**Given** a payload with no `scene` block (tests, dev server, stale engine)
+**Then** the runtime synthesizes `bounds = viewport` and all transforms are identity — verified by test (FR4's degenerate case).
+
+**Given** the full suites
+**Then** xUnit + Vitest are green and no effect's rendered output changes yet (golden frames from 11.1 still match).

@@ -1,3 +1,12 @@
+---
+ticket: 4
+status: in-review
+type: feature
+route: full
+risk: low
+v6_key: "11-4-continuous-field-effects"
+---
+
 # Story 11.4: Continuous Field Effects Span the Desk (Plasma, Aurora, Nebula, Rain)
 
 Status: review — **owner visual verification outstanding** (AC1, AC3)
@@ -97,3 +106,28 @@ claude-fable-5 — plasma migrated in the main thread as the reference; aurora/n
 
 **Modified:** `web/src/effects/plasma/{index.ts,shaders.ts}`, `web/src/effects/aurora/{index.ts,shaders.ts}`, `web/src/effects/nebula/{index.ts,shaders.ts}`, `web/src/effects/rain/{index.ts,shaders.ts}`
 **Added:** `plasma/plasma.scene.test.ts` (7), `aurora/aurora.scene.test.ts` (8), `nebula/nebula.scene.test.ts` (7), `rain/rain.scene.test.ts` (11)
+
+## Criteria from epics.md
+
+As a multi-monitor user,
+I want plasma clouds, aurora ribbons, nebula filaments, and rain to flow across my whole desk as one scene,
+So that adjacent monitors show one continuous phenomenon. *(FR5 subset; FR2, FR3, FR8)*
+
+**Acceptance Criteria:**
+
+**Given** any curated simulator scenario
+**When** each of the four effects runs
+**Then** its field is sampled in scene UV via the shared helpers — features crossing a boundary continue with correct position, scale, and trajectory, and gap-traversing elements occlude (FR3) — owner-verified in the simulator composite.
+
+**Given** the boundary harness
+**Then** each of the four effects has a passing adjacent-viewport agreement test.
+
+**Given** a single monitor
+**Then** each effect's output is visually indistinguishable from baseline (11.1 golden frames for geometry; owner spot-check for GPU look).
+
+**Given** the 11.1 audit findings for these effects
+**Then** any flagged accumulator/banned API is refactored to analytic or bounded-window form per the determinism rule
+**And** screen-palette inputs still come solely from the single source monitor (FR8).
+
+**Given** the fps baseline
+**Then** none of the four effects drops below its recorded baseline on equivalent hardware/resolution.
