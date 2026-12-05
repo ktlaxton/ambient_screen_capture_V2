@@ -2,7 +2,7 @@
 
 Turn idle secondary monitors into reactive ambient lighting. AmbientFx captures your **primary monitor's** screen colors and **system audio**, and renders synchronized WebGL visuals across your **secondary monitors** — software Ambilight for multi-monitor gaming setups. Fully offline, no accounts, no telemetry.
 
-> This is the rebuild of the original *Ambient Effects Engine* MVP, per [`REBUILD_PRD_AND_ARCHITECTURE.md`](REBUILD_PRD_AND_ARCHITECTURE.md) — the single source of truth for product scope. The legacy `AmbientEffectsEngine/` project and the UE5 documents under `docs/` are superseded.
+> This is the rebuild of the original *Ambient Effects Engine* MVP, per [`docs/archive/REBUILD_PRD_AND_ARCHITECTURE.md`](docs/archive/REBUILD_PRD_AND_ARCHITECTURE.md). Current planning lives in the BMAD v7 ticket tree under [`_bmad-output/`](_bmad-output/); earlier plans are in [`docs/archive/`](docs/archive/).
 
 ## How it works
 
@@ -84,7 +84,8 @@ web/                   Vite + React + TypeScript + Three.js front end
   src/effects/<id>/    one folder per effect module
   src/shared/          bridge.ts (contract) + engine simulator for browser dev
 tests/Engine.Tests/    xUnit + Moq engine tests
-docs/                  product docs (UE5-era docs are marked superseded)
+docs/                  release, monetization, and simulator docs; archive/ holds history
+_bmad/  _bmad-output/  BMAD v7 config and planning (initiative, epics, stories)
 ```
 
 ## Developing

@@ -29,7 +29,7 @@ reapplied after updating.
 
 **Story 8.4 review (2026-06-12):** dynamic linking, unmodified use, shipped license text,
 and the documented replace path were confirmed against the Velopack publish output — see
-`docs/stories/8.4.story.md` for the sign-off record.
+`docs/archive/epics-1-10/8.4.story.md` for the sign-off record.
 
 ## Corsair iCUE SDK — Corsair SDK license (Epic 8)
 

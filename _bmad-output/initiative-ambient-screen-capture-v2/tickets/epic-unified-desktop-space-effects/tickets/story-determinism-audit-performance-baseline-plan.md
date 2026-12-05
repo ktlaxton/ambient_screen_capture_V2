@@ -100,7 +100,7 @@ A repo grep during story creation found (verify these are still accurate):
 - [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md#Architecture Validation Results] — the two gaps this story closes; [#Core Architectural Decisions] — D1 determinism rule, D3 hash plan; [#Implementation Patterns & Consistency Rules] — banned APIs, classification rules
 - [Source: _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/prd-ambient_screen_capture_V2-2026-07-24.md#Goals & Success Criteria] — Goal 3 (golden frames), Goal 4 + A1 (fps baseline)
 - [Source: docs/SIMULATOR.md#Automation hook (headless render)] — `--simulator-render` usage and its geometry-not-GPU limitation
-- [Source: docs/stories/epic-10-layout-simulator.md] — fidelity invariant context; 10.5 render-hook completion notes
+- [Source: docs/archive/epics-1-10/epic-10-layout-simulator.md] — fidelity invariant context; 10.5 render-hook completion notes
 - Code: `web/src/effects/*` (10 modules, `index.ts` + `shaders.ts` each), `web/src/effects/types.ts:41`, `web/src/effect-host/loop.ts`, `web/src/effect-host/fps-overlay.ts`, `web/src/effects/registry.ts`, `web/src/effects/manifest.json`
 
 ## Dev Agent Record
