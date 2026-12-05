@@ -1,4 +1,7 @@
 ---
+type: architecture
+title: "Architecture Decision Document"
+created: 2026-07-24
 stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8]
 lastStep: 8
 status: 'complete'

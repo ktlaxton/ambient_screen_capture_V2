@@ -1,4 +1,7 @@
 ---
+type: implementation-readiness
+title: "Implementation Readiness Assessment Report"
+created: 2026-07-24
 stepsCompleted: [1, 2, 3, 4, 5, 6]
 status: complete
 inputDocuments:

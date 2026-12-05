@@ -1,4 +1,5 @@
 ---
+type: prd
 title: "Unified Desktop-Space Effects — One Scene Across All Monitors"
 status: final
 created: 2026-07-24
