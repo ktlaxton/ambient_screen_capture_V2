@@ -79,8 +79,8 @@ Launch `run-simulator.cmd`, then for each curated scenario (`SIM_MONITORS`, `3-w
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.7] — ACs
-- [Source: _bmad-output/planning-artifacts/architecture.md#Implementation Patterns] — the enforcement rules this story makes executable
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.7] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md#Implementation Patterns] — the enforcement rules this story makes executable
 - [Source: docs/epic11-determinism-audit.md] — classification vocabulary the gate encodes; fps table still pending
 - Code: `web/src/effects/shared/sceneDiscipline.test.ts`, `README.md`, `docs/SIMULATOR.md`
 

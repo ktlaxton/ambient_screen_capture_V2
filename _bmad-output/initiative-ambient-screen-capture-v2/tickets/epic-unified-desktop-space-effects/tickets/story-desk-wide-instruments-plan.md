@@ -74,7 +74,7 @@ Two agents independently hit the same gaps, and both are worth doing when a seco
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.6] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.6] — ACs
 - [Source: .../prd.md#Assumptions Index] — A3 (bars anchoring) and A4 (kaleidoscope gap centre), both resolved here in code and pending the owner's visual confirmation
 - [Source: docs/epic11-determinism-audit.md] — R1 (kaleidoscope's two clocks) and the "no refactor needed" finding for bars/waveform
 - Code: `web/src/effects/{audio-bars,waveform,kaleidoscope}/`

@@ -72,9 +72,9 @@ There are two related time sources: the **payload** clock (`frame.t − epoch`, 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.5] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.5] — ACs
 - [Source: docs/epic11-determinism-audit.md] — R1–R5, the plans this story discharges
-- [Source: _bmad-output/planning-artifacts/architecture.md] — D1 (determinism rule), D3 (seed + stateless hash)
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md] — D1 (determinism rule), D3 (seed + stateless hash)
 - Code: `web/src/effects/{particles,fire,ripple}/`
 
 ## Review Cycle 1 — findings fixed (adversarial review of 11.4–11.7, 2026-07-25)

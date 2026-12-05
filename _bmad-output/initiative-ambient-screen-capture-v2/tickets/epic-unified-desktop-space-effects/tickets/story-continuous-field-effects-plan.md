@@ -69,9 +69,9 @@ What they cannot prove: that the *shader* computes what the TS mirror says it do
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.4] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.4] — ACs
 - [Source: docs/epic11-determinism-audit.md] — item R1 and the per-effect accumulator inventory this story discharges
-- [Source: _bmad-output/planning-artifacts/architecture.md#Core Architectural Decisions] — D1 determinism rule; [#Implementation Patterns] — coordinate/uniform conventions
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md#Core Architectural Decisions] — D1 determinism rule; [#Implementation Patterns] — coordinate/uniform conventions
 - Code: `web/src/effects/{plasma,aurora,nebula,rain}/`
 
 ## Review Cycle 1 — the analytic-phase bug (adversarial review, 2026-07-25)

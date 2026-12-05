@@ -5,22 +5,22 @@ created: 2026-07-24
 stepsCompleted: [1, 2, 3, 4, 5, 6]
 status: complete
 inputDocuments:
-  - _bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/prd.md
-  - _bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/addendum.md
-  - _bmad-output/planning-artifacts/architecture.md
-  - _bmad-output/planning-artifacts/epics.md
-outputFile: '_bmad-output/planning-artifacts/implementation-readiness-report-2026-07-24.md'
+  - _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/prd-ambient_screen_capture_V2-2026-07-24.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/addendum.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md
+outputFile: '_bmad-output/initiative-ambient-screen-capture-v2/implementation-readiness-report-2026-07-24/implementation-readiness-report-2026-07-24.md'
 ---
 
 # Implementation Readiness Assessment Report
 
 **Date:** 2026-07-24
-**Project:** ambeint_screen_capture_V2 — Unified Desktop-Space Effects (Epic 11)
+**Project:** ambient_screen_capture_V2 — Unified Desktop-Space Effects (Epic 11)
 
 ## Document Inventory
 
 **PRD Files Found:**
-- Whole: `prds/prd-ambeint_screen_capture_V2-2026-07-24/prd.md` (12.6 KB, 2026-07-24, status: final)
+- Whole: `prd-ambient_screen_capture_V2-2026-07-24/prd-ambient_screen_capture_V2-2026-07-24.md` (12.6 KB, 2026-07-24, status: final)
 - Companion: `addendum.md` (3.4 KB — downstream technical depth), `.decision-log.md`, `review-rubric.md` (audit artifacts, not assessment inputs)
 - No sharded version; no duplicates.
 

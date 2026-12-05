@@ -7,9 +7,9 @@ lastStep: 8
 status: 'complete'
 completedAt: '2026-07-24'
 inputDocuments:
-  - _bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/prd.md
-  - _bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/addendum.md
-  - _bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/.decision-log.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/prd-ambient_screen_capture_V2-2026-07-24.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/addendum.md
+  - _bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/.decision-log.md
   - REBUILD_PRD_AND_ARCHITECTURE.md
   - docs/SIMULATOR.md
   - docs/stories/epic-10-layout-simulator.md
@@ -18,7 +18,7 @@ inputDocuments:
   - docs/_build/research/wgc-d3d11.md (skimmed — capture unchanged in this feature)
   - docs/architecture/tech-stack.md (confirmed stale; superseded by REBUILD_PRD_AND_ARCHITECTURE.md)
 workflowType: 'architecture'
-project_name: 'ambeint_screen_capture_V2'
+project_name: 'ambient_screen_capture_V2'
 user_name: 'Ktlax'
 date: '2026-07-24'
 ---

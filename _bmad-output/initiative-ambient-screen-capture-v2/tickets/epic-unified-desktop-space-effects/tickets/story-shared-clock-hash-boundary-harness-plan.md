@@ -73,10 +73,10 @@ AC3 says the runtime "injects `uSceneTime`/`uSceneSeed`". As documented in Story
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.3] — ACs
-- [Source: _bmad-output/planning-artifacts/architecture.md#Core Architectural Decisions] — D2 (extrapolated clock), D3 (seed + stateless hash); [#Implementation Patterns] — time/precision rules, banned APIs, boundary-agreement test pattern
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.3] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md#Core Architectural Decisions] — D2 (extrapolated clock), D3 (seed + stateless hash); [#Implementation Patterns] — time/precision rules, banned APIs, boundary-agreement test pattern
 - [Source: docs/epic11-determinism-audit.md] — the audit's finding that all violations are CPU-side, and the 7 audio-modulated phase clocks 11.4–11.6 must convert to analytic form using this clock
-- [Source: _bmad-output/implementation-artifacts/11-2-scene-payload-scene-space-foundation.md] — epoch semantics and the `frame.t < epoch` case handed to this story
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/tickets/epic-unified-desktop-space-effects/tickets/story-scene-payload-scene-space-foundation-plan.md] — epoch semantics and the `frame.t < epoch` case handed to this story
 - Code: `web/src/effects/shared/{sceneClock,sceneHash,sceneHash.glsl,sceneBoundary}.ts`, `web/src/effect-host/host.ts`, `web/src/effects/types.ts`
 
 ## Dev Agent Record

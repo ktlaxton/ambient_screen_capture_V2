@@ -84,8 +84,8 @@ Matches the architecture's delta tree exactly, with one addition it did not name
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics.md#Story 11.2] — ACs
-- [Source: _bmad-output/planning-artifacts/architecture.md#Core Architectural Decisions] — D2/D3/D4; [#Implementation Patterns] — coordinate/time conventions, bridge evolution + fallback rule
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/archive-v6/epics.md#Story 11.2] — ACs
+- [Source: _bmad-output/initiative-ambient-screen-capture-v2/architecture-ambient_screen_capture_V2/architecture-ambient_screen_capture_V2.md#Core Architectural Decisions] — D2/D3/D4; [#Implementation Patterns] — coordinate/time conventions, bridge evolution + fallback rule
 - [Source: docs/epic11-determinism-audit.md] — Story 11.1's map of today's time flow and the effect contract
 - Code: `src/Engine/Bridge/EngineMessages.cs`, `src/Engine/Services/{SceneLayout,EngineCoordinator}.cs`, `web/src/shared/bridge.ts`, `web/src/effects/shared/sceneSpace*.ts`, `web/src/effects/types.ts`, `web/src/effect-host/host.ts`
 

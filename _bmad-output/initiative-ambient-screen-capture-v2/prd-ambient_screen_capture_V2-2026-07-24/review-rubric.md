@@ -1,6 +1,6 @@
 # PRD Quality Review — Unified Desktop-Space Effects (One Scene Across All Monitors)
 
-- **PRD:** `_bmad-output/planning-artifacts/prds/prd-ambeint_screen_capture_V2-2026-07-24/prd.md`
+- **PRD:** `_bmad-output/initiative-ambient-screen-capture-v2/prd-ambient_screen_capture_V2-2026-07-24/prd-ambient_screen_capture_V2-2026-07-24.md`
 - **Addendum:** `addendum.md` (reviewed alongside)
 - **Rubric:** `.claude/skills/bmad-prd/assets/prd-validation-checklist.md`
 - **Calibration:** launch-stakes, tightly-scoped single-feature PRD; solo-owner desktop product; capability-spec shape and absence of user journeys are deliberate and not treated as defects.
