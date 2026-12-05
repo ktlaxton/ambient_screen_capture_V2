@@ -1,6 +1,6 @@
 # generated: 2026-07-24
 # last_updated: 2026-07-25 (11-1..11-3 done; 11-4..11-7 in review, awaiting owner visual verification)
-# project: ambeint_screen_capture_V2
+# project: ambient_screen_capture_V2
 # project_key: NOKEY
 # tracking_system: file-system
 # story_location: _bmad-output/implementation-artifacts
@@ -39,7 +39,7 @@
 
 generated: 2026-07-24
 last_updated: 2026-07-24
-project: ambeint_screen_capture_V2
+project: ambient_screen_capture_V2
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts

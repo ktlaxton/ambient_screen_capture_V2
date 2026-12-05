@@ -11,7 +11,7 @@
 # ─────────────────────────────────────────────────────────────────
 
 [core]
-project_name = "ambeint_screen_capture_V2"
+project_name = "ambient_screen_capture_V2"
 document_output_language = "English"
 output_folder = "_bmad-output"
 

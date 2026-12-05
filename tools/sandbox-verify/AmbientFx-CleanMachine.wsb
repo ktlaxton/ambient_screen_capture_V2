@@ -5,12 +5,12 @@
        Results: tools\sandbox-verify\results\verify-report.txt -->
   <MappedFolders>
     <MappedFolder>
-      <HostFolder>C:\Users\ktlax\Projects\ambeint_screen_capture_V2\build\releases</HostFolder>
+      <HostFolder>C:\Users\ktlax\Projects\ambient_screen_capture_V2\build\releases</HostFolder>
       <SandboxFolder>C:\AmbientFxVerify\releases</SandboxFolder>
       <ReadOnly>true</ReadOnly>
     </MappedFolder>
     <MappedFolder>
-      <HostFolder>C:\Users\ktlax\Projects\ambeint_screen_capture_V2\tools\sandbox-verify</HostFolder>
+      <HostFolder>C:\Users\ktlax\Projects\ambient_screen_capture_V2\tools\sandbox-verify</HostFolder>
       <SandboxFolder>C:\AmbientFxVerify</SandboxFolder>
       <ReadOnly>false</ReadOnly>
     </MappedFolder>
