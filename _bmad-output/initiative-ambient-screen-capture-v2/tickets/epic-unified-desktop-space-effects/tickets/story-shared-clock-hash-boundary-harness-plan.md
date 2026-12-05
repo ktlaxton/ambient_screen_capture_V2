@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-3-shared-clock-hash-boundary-harness"
 ---
 
+**Traces:** R9, R10, R11
+
 # Story 11.3: Shared Clock, Hash & Boundary-Agreement Harness
 
 Status: done

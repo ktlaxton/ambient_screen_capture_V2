@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-4-continuous-field-effects"
 ---
 
+**Traces:** R2, R3, R5, R8
+
 # Story 11.4: Continuous Field Effects Span the Desk (Plasma, Aurora, Nebula, Rain)
 
 Status: review — **owner visual verification outstanding** (AC1, AC3)

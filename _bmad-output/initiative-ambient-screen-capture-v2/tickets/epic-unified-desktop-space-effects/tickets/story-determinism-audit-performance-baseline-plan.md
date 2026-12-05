@@ -8,6 +8,8 @@ baseline_revision: fa1a58614b3323a9cca78ad2bbafd7d3d59c0d69
 v6_key: "11-1-determinism-audit-performance-baseline"
 ---
 
+**Traces:** R4, R15
+
 # Story 11.1: Determinism Audit & Performance Baseline
 
 Status: review

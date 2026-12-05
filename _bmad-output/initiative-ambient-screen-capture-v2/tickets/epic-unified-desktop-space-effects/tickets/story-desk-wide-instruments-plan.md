@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-6-desk-wide-instruments"
 ---
 
+**Traces:** R6, R7
+
 # Story 11.6: Desk-Wide Instruments (Spectrum Bars, Waveform, Kaleidoscope)
 
 Status: review — **owner visual verification outstanding** (AC1–AC4)

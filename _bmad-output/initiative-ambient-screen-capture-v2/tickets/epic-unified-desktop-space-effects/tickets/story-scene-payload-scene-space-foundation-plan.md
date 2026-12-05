@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-2-scene-payload-scene-space-foundation"
 ---
 
+**Traces:** R1, R2, R3, R4, R12, R13
+
 # Story 11.2: Scene Payload & Scene-Space Foundation
 
 Status: review

@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-5-particle-event-effects"
 ---
 
+**Traces:** R5, R11
+
 # Story 11.5: Particle & Event Effects Span the Desk (Particles, Fire, Ripple)
 
 Status: review — **owner visual verification outstanding** (AC1–AC3, AC5)

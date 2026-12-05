@@ -7,6 +7,8 @@ risk: low
 v6_key: "11-7-epic-validation-enforcement-docs"
 ---
 
+**Traces:** R14, R15, R16
+
 # Story 11.7: Epic Validation, Enforcement & Documentation
 
 Status: review — **owner verification sweep outstanding** (AC1, AC4 live case)

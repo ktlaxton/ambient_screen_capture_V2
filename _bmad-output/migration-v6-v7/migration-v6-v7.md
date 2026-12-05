@@ -1,7 +1,7 @@
 ---
 type: migration
 title: "BMAD v6 to v7: Epic 11 planning into the v7 initiative layout"
-status: approved
+status: done
 created: 2026-12-05
 ---
 
@@ -125,4 +125,26 @@ Approved as written by the owner, 2026-12-05 (naming deviations 1-2 and the epic
 
 ## Checklist results
 
-(filled in after the moves)
+Run 2026-12-05 after steps 7-14.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Every v6 source file placed or listed | Pass. 17 source files: 16 under the initiative (documents, `archive-v6/`, plans, epic evidence); `epic-10-retro-2026-07-24.md` left in place with its reason. |
+| 2 | Document folders keep v6 names and every file; main file or router; `initiative-`, `backlog/`, `archive/` exist | Pass, with approved deviation 1 (PRD folder spelling). `backlog/` and `archive/` hold `.gitkeep`. |
+| 3 | Dated versions all present | Pass. One version of each document. |
+| 4 | `tickets.py status` exits 0; counts match tracking | Pass. Exit 0; 7 stories (3 done, 4 review) = 7 story keys in `sprint-status.yaml`. |
+| 5 | One entry and one plan per story; `find` returns each plan | Pass. `find 11.1`..`11.7` each return their `story-<slug>-plan.md`. No epic story files written. |
+| 6 | Plans have build type and mapped status; baselines kept or disclosed | Pass. done stays done, review is `in-review`. Baseline kept for 11.1 (`fa1a586`); missing for 11.2-11.7, disclosed. No retrospectives exist. |
+| 7 | `covers` ids resolve; every PRD requirement covered | Pass. `tickets.py trace` exit 0, `clean: true`; no uncovered or dangling ids. Plans gained `**Traces:**` lines so plan coverage matches entries. |
+| 8 | No pre-release spec folders remain | Pass. None existed. |
+| 9 | Live paths resolve | Pass. Every `_bmad-output/...` path in live store files resolves; unresolved v6 paths remain only in `archive-v6/` (kept unchanged by rule) and one prose sentence describing the v6 layout in the readiness report. |
+| 10 | `active_initiative` set; output folder resolves | Pass. `_bmad/custom/config.user.toml` `[core] active_initiative = "initiative-ambient-screen-capture-v2"`; `core.output_folder = "_bmad-output"`. |
+| 11 | Module config keys for moved folders updated | Pass. None point inside the planning folder. |
+| 12 | Store under git as answered | Pass. Single repo; no second repository. |
+| 13 | Backup complete and never committed | Pass. 46 files in `.v6-v7-migration-backup-20261205-1644/`; `git log --all` shows no commit touching it. |
+| 14 | Plan records questions, answers, backup, results | Pass. |
+
+Notes recorded during the run:
+- `hitl = true` on entries 4-7: their criteria require owner visual verification in the simulator (the migration's default is `false`).
+- Initiative `sources:`/`companions:` also list `archive-v6/epics.md` and the readiness report, so `tickets.py status` reports no unadopted runs.
+- References outside the store to the old v6 folders: none.
